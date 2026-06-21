@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Upload Dataset · Auto EDA</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet"
+href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='css/upload.css') }}">
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='css/darkmode.css') }}">
+
+</head>
+
+<body class="upload-page">
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+<!-- REVISI 23 — kartu Upload Dataset identik dengan modal di Dashboard -->
+<div class="upload-container">
+
+    <div class="page-title">
+        <div class="title-badge"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+        <h1>Upload Dataset</h1>
+        <p>Klik atau seret &amp; lepas berkas Anda · CSV, XLSX, XLS, TXT</p>
+    </div>
+
+    <form id="uploadForm" action="/upload_dataset" method="POST" enctype="multipart/form-data">
+
+        <label for="dataset" class="um-box" id="uploadBox">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <h2>Pilih Dataset</h2>
+            <p>Klik di sini atau seret &amp; lepas berkas Anda ke area ini</p>
+            <input type="file" id="dataset" name="dataset" accept=".csv,.xlsx,.xls,.txt" required>
+        </label>
+
+        <div id="fileInfo" class="um-file-info">
+            <div class="um-fi-icon"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="um-fi-meta">
+                <h3 id="fileName">Belum ada berkas</h3>
+                <p id="fileMeta">Belum ada berkas dipilih</p>
+            </div>
+            <button type="button" class="um-fi-clear" id="fileClear" title="Hapus pilihan">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="um-badges">
+            <div class="um-badge"><i class="fa-solid fa-file-csv"></i> CSV</div>
+            <div class="um-badge"><i class="fa-solid fa-file-excel"></i> XLSX</div>
+            <div class="um-badge"><i class="fa-solid fa-file-excel"></i> XLS</div>
+            <div class="um-badge"><i class="fa-solid fa-file-lines"></i> TXT</div>
+        </div>
+
+        <div class="um-progress" id="uploadProgress">
+            <div class="um-progress-track"><div class="um-progress-fill" id="progressFill"></div></div>
+            <div class="um-progress-meta"><span id="progressTitle">Mengunggah…</span><span id="progressPct">0%</span></div>
+        </div>
+
+        <div class="um-actions">
+            <a href="/dashboard" class="primary-btn um-cancel"><i class="fa-solid fa-arrow-left"></i> Kembali</a>
+            <button type="submit" class="primary-btn um-submit" id="submitBtn" disabled>
+                <i class="fa-solid fa-upload"></i> Upload Dataset
+            </button>
+        </div>
+
+    </form>
+
+</div>
+
+<script>
+const input     = document.getElementById("dataset");
+const fileName   = document.getElementById("fileName");
+const fileMeta   = document.getElementById("fileMeta");
+const fileInfo   = document.getElementById("fileInfo");
+const fileClear  = document.getElementById("fileClear");
+const submitBtn  = document.getElementById("submitBtn");
+const uploadBox  = document.getElementById("uploadBox");
+const form       = document.getElementById("uploadForm");
+const progress   = document.getElementById("uploadProgress");
+
+function fmtSize(bytes){
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1048576) return (bytes/1024).toFixed(1) + " KB";
+    if (bytes < 1073741824) return (bytes/1048576).toFixed(2) + " MB";
+    return (bytes/1073741824).toFixed(2) + " GB";
+}
+
+const ICONS = { csv:"fa-file-csv", xlsx:"fa-file-excel", xls:"fa-file-excel", txt:"fa-file-lines" };
+
+function reflectFile(){
+    if (input.files.length){
+        const f = input.files[0];
+        const ext = (f.name.split('.').pop() || '').toLowerCase();
+        fileInfo.classList.add("active");
+        fileName.innerText = f.name;
+        fileMeta.innerText = fmtSize(f.size) + " · " + (ext ? ext.toUpperCase() : "FILE");
+        const ic = fileInfo.querySelector(".um-fi-icon i");
+        if (ic) ic.className = "fa-solid " + (ICONS[ext] || "fa-file-lines");
+        submitBtn.disabled = false;
+    } else {
+        fileInfo.classList.remove("active");
+        submitBtn.disabled = true;
+    }
+}
+
+input.addEventListener("change", reflectFile);
+
+fileClear.addEventListener("click", () => {
+    input.value = "";
+    reflectFile();
+});
+
+// Drag & drop visual feedback
+["dragenter","dragover"].forEach(ev =>
+    uploadBox.addEventListener(ev, e => { e.preventDefault(); uploadBox.classList.add("dragover"); }));
+["dragleave","drop"].forEach(ev =>
+    uploadBox.addEventListener(ev, e => { e.preventDefault(); uploadBox.classList.remove("dragover"); }));
+uploadBox.addEventListener("drop", e => {
+    if (e.dataTransfer.files.length){ input.files = e.dataTransfer.files; reflectFile(); }
+});
+
+// Progress bar inline — logika upload (XHR ke /upload_dataset) tidak berubah.
+form.addEventListener("submit", function(e){
+    if (!input.files.length) return;
+    e.preventDefault();
+
+    submitBtn.disabled = true;
+    progress.classList.add("show");
+
+    const fill  = document.getElementById("progressFill");
+    const pct   = document.getElementById("progressPct");
+    const title = document.getElementById("progressTitle");
+    const data  = new FormData(form);
+    const xhr   = new XMLHttpRequest();
+
+    let shown = 0, target = 0, processing = false, done = false;
+
+    function tick(){
+        if (done) return;
+        if (processing && target < 96) target += (96 - target) * 0.04;
+        shown += (target - shown) * 0.18;
+        if (shown > 99.5) shown = 99.5;
+        fill.style.width = shown.toFixed(1) + "%";
+        if (!processing) pct.innerText = Math.round(shown) + "%";
+        requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    xhr.open("POST", form.action, true);
+    xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+
+    xhr.upload.onprogress = function(ev){
+        if (ev.lengthComputable) target = (ev.loaded / ev.total) * 90;
+    };
+    xhr.upload.onload = function(){
+        processing = true;
+        target = 90;
+        title.innerText = "Menganalisis dataset…";
+        pct.innerText = "Memproses…";
+    };
+    xhr.onload = function(){
+        var dest = "/dashboard?uploaded=1";
+        try {
+            var res = JSON.parse(xhr.responseText);
+            if (res && res.ok === false){
+                done = true;
+                progress.classList.remove("show");
+                submitBtn.disabled = false;
+                alert(res.message || "Upload gagal. Coba lagi.");
+                return;
+            }
+            if (res && res.redirect) dest = res.redirect;
+        } catch(err){
+            dest = xhr.responseURL || dest;
+        }
+        done = true;
+        fill.style.width = "100%";
+        pct.innerText = "100%";
+        title.innerText = "Berhasil!";
+        setTimeout(function(){ window.location.href = dest; }, 280);
+    };
+    xhr.onerror = function(){
+        done = true;
+        progress.classList.remove("show");
+        submitBtn.disabled = false;
+        alert("Upload gagal. Coba lagi.");
+    };
+    xhr.send(data);
+});
+</script>
+
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+</body>
+</html>

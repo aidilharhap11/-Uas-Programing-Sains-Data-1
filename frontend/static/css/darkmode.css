@@ -1,0 +1,687 @@
+/* =====================================================================
+   GLOBAL THEME SYSTEM  —  REVISI TERAKHIR
+   ---------------------------------------------------------------------
+   One Dark theme + one Light theme shared by EVERY page (landing, upload,
+   login, register, settings, dashboard, report …). The preference is
+   stored in localStorage by darkmode.js and re-applied on every page load
+   so the whole app feels like a single, consistent system.
+
+   Dark is the default (defined by each page's own CSS / dashboard.css
+   :root). This file supplies the LIGHT-MODE overrides for the standalone
+   pages that previously had no light theme, plus the shared transitions
+   and the floating theme toggle button.
+   ===================================================================== */
+
+/* Shared light palette — identical to the dashboard so colors never drift */
+body.light-mode{
+    --g-bg:        #f1f5f9;
+    --g-surface:   #ffffff;
+    --g-surface-2: #f8fafc;
+    --g-text:      #0f172a;
+    --g-text-soft: #64748b;
+    --g-border:    #e2e8f0;
+    --g-primary:   #3b82f6;
+    --g-primary-2: #2563eb;
+}
+
+/* =====================================================================
+   REVISI 30 — TRANSISI TEMA HALUS & SEREMPAK
+   Seluruh permukaan (background, sidebar, topbar, card, panel, button,
+   modal, input, table, text, border) beranimasi bersamaan saat tema
+   berganti — tidak ada lagi kedip atau perubahan yang tidak serentak.
+   ===================================================================== */
+body,
+.dashboard-container, .sidebar, .main-content, .topbar,
+.menu > li, .submenu, .submenu li, .menu-section-label, .breadcrumb,
+.panel, .card, .info-card, .kpi-value, .stat-card, .glass-card,
+.member-card, .group-card, .about-desc-item, .about-acad-card,
+.upload-container, .login-container, .um-box, .um-file-info, .um-badge,
+.modal-overlay, .modal-box, .modal-head, .modal-foot, .modal-body,
+button, .btn, .primary-btn, .clean-btn, .login-btn, .start-btn,
+.topbar-upload-btn, .page-tab, .qa-btn, .ht-btn, .dh-btn, .tc-btn,
+input, select, textarea, .selector,
+table, th, td, .cd-table, .cd-table th, .cd-table td,
+.badge, h1, h2, h3, h4, p, span, a, label, li {
+    transition: background-color .3s ease, color .3s ease,
+                border-color .3s ease, box-shadow .3s ease;
+}
+
+/* Jangan animasikan internal chart (Plotly) agar tidak terasa berat/janky */
+.js-plotly-plot, .js-plotly-plot *, svg, svg * { transition: none !important; }
+
+/* REVISI 30 — cegah kedip saat halaman pertama dimuat: transisi baru aktif
+   setelah render awal selesai (kelas ditambahkan oleh darkmode.js). */
+body:not(.theme-anim-ready) * { transition: none !important; }
+
+/* =====================================================================
+   FLOATING THEME TOGGLE  (injected by darkmode.js on pages without a
+   built-in toggle — landing, upload, login, register)
+   ===================================================================== */
+.global-theme-fab{
+    position:fixed; bottom:24px; right:24px; z-index:99998;
+    width:50px; height:50px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    border:1px solid rgba(255,255,255,.14);
+    background:linear-gradient(135deg,#6366f1,#3b82f6);
+    color:#fff; font-size:19px; cursor:pointer;
+    box-shadow:0 12px 30px rgba(59,130,246,.45);
+    transition:transform .2s ease, box-shadow .2s ease, background .3s ease;
+}
+.global-theme-fab:hover{ transform:translateY(-3px) scale(1.05);
+    box-shadow:0 16px 38px rgba(59,130,246,.55); }
+.global-theme-fab:active{ transform:translateY(0) scale(.98); }
+body.light-mode .global-theme-fab{
+    border-color:rgba(15,23,42,.08);
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    box-shadow:0 12px 30px rgba(59,130,246,.30);
+}
+
+/* =====================================================================
+   LIGHT MODE — LANDING PAGE  (index.css)
+   ===================================================================== */
+body.light-mode{ background:var(--g-bg) !important; color:var(--g-text) !important; }
+body.light-mode .bg-circle{ opacity:.10; }
+
+body.light-mode .glass-card,
+body.light-mode .group-card{
+    background:var(--g-surface) !important;
+    border:1px solid var(--g-border) !important;
+    box-shadow:0 20px 50px rgba(15,23,42,.08);
+}
+body.light-mode .top-bar{ border-bottom:1px solid var(--g-border) !important; }
+body.light-mode .badge{
+    background:rgba(59,130,246,.10) !important;
+    border:1px solid rgba(59,130,246,.30) !important;
+    color:var(--g-primary-2) !important;
+}
+body.light-mode .badge b,
+body.light-mode .badge strong{ color:var(--g-primary-2) !important; }
+
+/* Gradient headings are near-white → force a readable solid/gradient on light */
+body.light-mode .logo,
+body.light-mode .section-title{
+    background:linear-gradient(135deg,#1e293b 30%,#2563eb) !important;
+    -webkit-background-clip:text !important; background-clip:text !important;
+    -webkit-text-fill-color:transparent !important;
+    color:#1e293b;
+}
+body.light-mode .subtitle,
+body.light-mode .group-meta,
+body.light-mode .card-header-sub{ color:var(--g-text-soft) !important; }
+
+body.light-mode .member,
+body.light-mode .member-card{
+    background:var(--g-surface-2) !important;
+    border:1px solid var(--g-border) !important;
+}
+body.light-mode .member-card h4,
+body.light-mode .group-name,
+body.light-mode .card-header,
+body.light-mode .card-header-icon{ color:var(--g-text) !important; }
+body.light-mode .member-card p{ color:var(--g-text-soft) !important; }
+body.light-mode .member-socials .social-link{
+    background:var(--g-surface) !important;
+    border:1px solid var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .member-socials .social-link.linkedin:hover{
+    background:#0a66c2 !important; border-color:#0a66c2 !important; color:#fff !important;
+}
+body.light-mode .member-socials .social-link.github:hover{
+    background:#24292f !important; border-color:#24292f !important; color:#fff !important;
+}
+body.light-mode .feedback-btn{
+    background:var(--g-surface-2) !important;
+    border:1px solid var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .feedback-btn:hover{
+    border-color:#22c55e !important;
+    background:rgba(34,197,94,.12) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .group-photo-fallback span{ color:var(--g-text) !important; }
+body.light-mode .group-photo-fallback code{ background:rgba(15,23,42,.06) !important; color:var(--g-text) !important; }
+
+body.light-mode .start-btn{
+    background:linear-gradient(135deg,#2563eb,#4f46e5) !important; color:#fff !important;
+    box-shadow:0 14px 32px rgba(59,130,246,.30);
+}
+
+/* =====================================================================
+   LIGHT MODE — UPLOAD PAGE  (upload.css)
+   ===================================================================== */
+body.light-mode.upload-page,
+body.light-mode .upload-container{ color:var(--g-text); }
+body.light-mode.upload-page{
+    background:#eef2f7 !important;
+    background-image:
+        radial-gradient(900px 560px at 82% -10%, rgba(99,102,241,.10), transparent 60%),
+        radial-gradient(820px 520px at -8% 8%, rgba(6,182,212,.08), transparent 58%) !important;
+}
+body.light-mode .upload-container{
+    background:var(--g-surface) !important;
+    border:1px solid var(--g-border) !important;
+    box-shadow:0 30px 70px rgba(15,23,42,.10) !important;
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+body.light-mode .page-title p,
+body.light-mode .upload-hint,
+body.light-mode .supported-files{ color:var(--g-text-soft) !important; }
+body.light-mode .page-title h1{
+    background:linear-gradient(90deg,#2563eb,#3b82f6,#0891b2) !important;
+    -webkit-background-clip:text !important; background-clip:text !important;
+    -webkit-text-fill-color:transparent !important;
+}
+
+/* ---- Dropzone (.um-box) — REVISI 47: jadikan fokus utama & terlihat jelas
+   pada Light Mode. Berlaku untuk halaman /upload dan modal di Dashboard. ---- */
+body.light-mode .um-box,
+body.light-mode #uploadModal .um-box{
+    background:#eff4ff !important;
+    border:2.5px dashed #2563eb !important;
+    color:#0f172a !important;
+    box-shadow:inset 0 0 0 1px rgba(37,99,235,.06), 0 6px 18px rgba(37,99,235,.08) !important;
+}
+body.light-mode .um-box:hover,
+body.light-mode .um-box.dragover,
+body.light-mode #uploadModal .um-box:hover,
+body.light-mode #uploadModal .um-box.dragover{
+    border-color:#1d4ed8 !important;
+    background:#e0eaff !important;
+    box-shadow:0 10px 26px rgba(37,99,235,.18) !important;
+}
+body.light-mode .um-box i{ color:#2563eb !important; }
+body.light-mode .um-box h2{ color:#0f172a !important; }
+body.light-mode .um-box p{ color:#475569 !important; }
+
+/* File-info card, badges, progress, actions */
+body.light-mode .um-file-info{
+    background:#ffffff !important; border:1px solid #cbd5e1 !important;
+    box-shadow:0 2px 8px rgba(15,23,42,.06) !important;
+}
+body.light-mode .um-fi-icon{ background:rgba(37,99,235,.12) !important; color:#2563eb !important; }
+body.light-mode .um-fi-meta h3{ color:#0f172a !important; }
+body.light-mode .um-fi-meta p{ color:#64748b !important; }
+body.light-mode .um-badge{
+    background:#f1f5f9 !important; border:1px solid #cbd5e1 !important; color:#334155 !important;
+}
+body.light-mode .um-badge i{ color:#2563eb !important; }
+body.light-mode .um-progress-track{
+    background:#e2e8f0 !important; border:1px solid #cbd5e1 !important;
+}
+body.light-mode .um-progress-meta{ color:#475569 !important; }
+body.light-mode .um-actions .um-cancel{
+    background:#f1f5f9 !important; border:1px solid #cbd5e1 !important; color:#0f172a !important;
+}
+body.light-mode .um-actions .um-cancel:hover{ border-color:#2563eb !important; }
+
+/* Standalone /upload page surfaces */
+body.light-mode .upload-container{ box-shadow:0 24px 60px rgba(15,23,42,.12) !important; }
+body.light-mode .title-badge{ background:rgba(37,99,235,.12) !important; color:#2563eb !important; }
+body.light-mode .page-title h1,
+body.light-mode .upload-container .page-title h1{ color:#0f172a; }
+
+/* =====================================================================
+   LIGHT MODE — AUTH PAGES  (auth.css : login + register)
+   ===================================================================== */
+body.light-mode.auth-page{
+    background:#eef2f7 !important;
+    background-image:
+        radial-gradient(900px 560px at 82% -10%, rgba(99,102,241,.10), transparent 60%),
+        radial-gradient(820px 520px at -8% 8%, rgba(6,182,212,.08), transparent 58%) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .login-container{
+    background:var(--g-surface) !important;
+    border:1px solid var(--g-border) !important;
+    box-shadow:0 30px 70px rgba(15,23,42,.12) !important;
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+body.light-mode .login-header h1{
+    background:linear-gradient(90deg,#2563eb,#3b82f6,#0891b2) !important;
+    -webkit-background-clip:text !important; background-clip:text !important;
+    -webkit-text-fill-color:transparent !important;
+}
+body.light-mode .login-header p{ color:var(--g-text-soft) !important; }
+body.light-mode .form-group label,
+body.light-mode .remember-row{ color:#334155 !important; }
+body.light-mode .input-box,
+body.light-mode .form-group > input{
+    background:var(--g-surface-2) !important;
+    border:1px solid var(--g-border) !important;
+}
+body.light-mode .input-box input,
+body.light-mode .form-group > input{ color:var(--g-text) !important; }
+body.light-mode .input-box input::placeholder,
+body.light-mode .form-group > input::placeholder{ color:#94a3b8 !important; }
+body.light-mode .input-box:focus-within,
+body.light-mode .form-group > input:focus{
+    border-color:var(--g-primary) !important;
+    background:rgba(59,130,246,.06) !important;
+    box-shadow:0 0 0 3px rgba(59,130,246,.15) !important;
+}
+body.light-mode .demo-hint{
+    background:var(--g-surface-2) !important; border:1px solid var(--g-border) !important;
+    color:var(--g-text-soft) !important;
+}
+body.light-mode .back-home a{ color:var(--g-text-soft) !important; }
+
+/* =====================================================================
+   REVISI TAMBAHAN TERAKHIR
+   ---------------------------------------------------------------------
+   Patch the remaining LIGHT-MODE gaps so every pre-dashboard page and the
+   Upload page follow the chosen theme with consistent, readable contrast.
+   Dark mode is unchanged — these rules only apply under body.light-mode.
+   ===================================================================== */
+
+/* ---- REVISI 1 : LANDING PAGE — headings & group info on light bg ---- */
+/* The hero title uses a white→blue gradient that vanishes on a light
+   background; force a readable dark→blue gradient instead. */
+body.light-mode .landing h1{
+    background:linear-gradient(135deg,#1e293b 30%,#2563eb) !important;
+    -webkit-background-clip:text !important; background-clip:text !important;
+    -webkit-text-fill-color:transparent !important;
+}
+body.light-mode .group-name{
+    background:linear-gradient(90deg,#2563eb,#7c3aed) !important;
+    -webkit-background-clip:text !important; background-clip:text !important;
+    -webkit-text-fill-color:transparent !important;
+}
+body.light-mode .group-info .gi-label{ color:var(--g-text-soft) !important; }
+body.light-mode .group-info strong{ color:var(--g-text) !important; }
+body.light-mode .group-info i{
+    background:rgba(59,130,246,.12) !important; color:var(--g-primary-2) !important;
+}
+body.light-mode .group-photo{
+    border:1px solid var(--g-border) !important; background:var(--g-surface-2) !important;
+}
+/* Campus logo card stays white in both themes so the logo is always crisp */
+body.light-mode .logo-card{ background:#ffffff !important; box-shadow:0 12px 30px rgba(15,23,42,.12) !important; }
+
+/* ---- REVISI 2 : UPLOAD PAGE — readable text in light mode ---- */
+/* Headline + helper copy inside the drop area */
+body.light-mode .upload-box h2{ color:var(--g-text) !important; }
+body.light-mode .upload-box p{ color:var(--g-text-soft) !important; }
+body.light-mode .upload-hint{ color:#94a3b8 !important; }
+/* Selected-file card */
+body.light-mode .fi-meta h3{ color:var(--g-text) !important; }
+body.light-mode .fi-meta p{ color:var(--g-text-soft) !important; }
+body.light-mode .fi-icon{ background:rgba(59,130,246,.12) !important; color:var(--g-primary-2) !important; }
+body.light-mode .fi-clear{
+    background:var(--g-surface-2) !important; border:1px solid var(--g-border) !important; color:#475569 !important;
+}
+body.light-mode .fi-clear:hover{
+    background:rgba(239,68,68,.12) !important; color:#dc2626 !important; border-color:rgba(239,68,68,.35) !important;
+}
+/* Supported-format pills were light-grey text on a light surface — fix contrast */
+body.light-mode .file-badge{
+    background:var(--g-surface-2) !important; border:1px solid var(--g-border) !important; color:#334155 !important;
+}
+body.light-mode .file-badge i{ color:var(--g-primary-2) !important; }
+/* Progress overlay during upload */
+body.light-mode .overlay-card{
+    background:var(--g-surface) !important; border:1px solid var(--g-border) !important;
+    box-shadow:0 30px 70px rgba(15,23,42,.18) !important;
+}
+body.light-mode .overlay-card h3{ color:var(--g-text) !important; }
+body.light-mode .overlay-card > p{ color:var(--g-primary-2) !important; }
+body.light-mode .overlay-card small{ color:var(--g-text-soft) !important; }
+
+/* ---- Floating language hint: keep lang switcher buttons consistent ---- */
+body.light-mode .lang-btn{ color:var(--g-text-soft); }
+body.light-mode .lang-btn.active{ color:#fff; }
+
+/* ===== REVISI 21 — Scroll Indicator (Light Mode) ===== */
+body.light-mode .scroll-indicator{ color:var(--g-text-soft) !important; }
+body.light-mode .scroll-indicator .scroll-arrow{
+    border:1px solid var(--g-border) !important;
+    background:var(--g-card, #fff) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .scroll-indicator:hover{ color:var(--g-primary-2, #16a34a) !important; }
+body.light-mode .scroll-indicator:hover .scroll-arrow{
+    border-color:var(--g-primary-2, #16a34a) !important;
+    background:rgba(34,197,94,0.12) !important;
+}
+
+/* =====================================================================
+   REVISI 40 — COMPREHENSIVE DARK/LIGHT MODE CONSISTENCY
+   Ensures ALL components follow the active theme with no stale colors.
+   ===================================================================== */
+
+/* ---- Smart Clean Button & Primary Action Buttons ---- */
+body.light-mode .primary-btn{
+    color:#2563eb !important;
+}
+
+body.light-mode .dataset-banner .primary-btn i{
+    color:#2563eb !important;
+}
+
+body.light-mode button.primary-btn[style*="background:linear-gradient"]{
+    color:#ffffff !important;
+}
+
+/* ---- Clean Grid Buttons ---- */
+body.light-mode .clean-btn{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .clean-btn .ct{ color:var(--g-text) !important; }
+body.light-mode .clean-btn .cd{ color:var(--g-text-soft) !important; }
+body.light-mode .clean-btn i{ color:var(--g-primary) !important; }
+body.light-mode .clean-btn:hover{
+    background:rgba(59,130,246,.08) !important;
+    border-color:var(--g-primary) !important;
+}
+
+/* ---- Cleaning Cards & Panels ---- */
+body.light-mode .panel-title{ color:var(--g-text) !important; }
+body.light-mode .panel-title i{ color:var(--g-primary) !important; }
+
+/* ---- Modal Overlays & Boxes ---- */
+body.light-mode .modal-overlay{
+    background:rgba(15,23,42,.45) !important;
+}
+body.light-mode .modal-box{
+    background:var(--g-surface) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .modal-head{
+    background:var(--g-surface-2) !important;
+    border-bottom-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .modal-head h3{ color:var(--g-text) !important; }
+body.light-mode .modal-foot{
+    background:var(--g-surface-2) !important;
+    border-top-color:var(--g-border) !important;
+}
+body.light-mode .modal-body{ color:var(--g-text) !important; }
+body.light-mode .modal-body p{ color:var(--g-text) !important; }
+body.light-mode .modal-body label{ color:var(--g-text) !important; }
+body.light-mode .modal-body small,
+body.light-mode .modal-body .help-text{ color:var(--g-text-soft) !important; }
+
+/* ---- Download Section ---- */
+body.light-mode .dl-card{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .dl-card h4{ color:var(--g-text) !important; }
+body.light-mode .dl-card p{ color:var(--g-text-soft) !important; }
+body.light-mode .dl-card:hover{
+    border-color:var(--g-primary) !important;
+    background:rgba(59,130,246,.05) !important;
+}
+
+/* ---- Report & Export Buttons ---- */
+body.light-mode .report-btn{
+    color:#ffffff !important;
+}
+body.light-mode .report-btn:not([class*="green"]):not([class*="red"]){
+    background:var(--g-primary) !important;
+}
+
+/* ---- Badges & Labels ---- */
+body.light-mode .badge-pill,
+body.light-mode .type-badge,
+body.light-mode .stat-badge{
+    background:rgba(59,130,246,.12) !important;
+    color:var(--g-primary-2) !important;
+    border-color:rgba(59,130,246,.25) !important;
+}
+
+/* ---- Selectors / Dropdowns ---- */
+body.light-mode .selector,
+body.light-mode select{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode select option{
+    background:var(--g-surface) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Input fields ---- */
+body.light-mode input[type="text"],
+body.light-mode input[type="email"],
+body.light-mode input[type="password"],
+body.light-mode input[type="number"],
+body.light-mode textarea{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode input::placeholder,
+body.light-mode textarea::placeholder{
+    color:var(--g-text-soft) !important;
+}
+body.light-mode input:focus,
+body.light-mode textarea:focus{
+    border-color:var(--g-primary) !important;
+    box-shadow:0 0 0 3px rgba(59,130,246,.15) !important;
+}
+
+/* ---- Search Bar ---- */
+body.light-mode .search-box,
+body.light-mode .search-input{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .search-box input{
+    background:transparent !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .search-box i{ color:var(--g-text-soft) !important; }
+
+/* ---- Topbar ---- */
+body.light-mode .topbar{
+    background:rgba(255,255,255,.92) !important;
+    border-bottom-color:var(--g-border) !important;
+}
+body.light-mode .topbar .user-name,
+body.light-mode .topbar .topbar-title{ color:var(--g-text) !important; }
+body.light-mode #themeToggle,
+body.light-mode .notification{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Sidebar ---- */
+body.light-mode .sidebar{
+    background:var(--g-surface) !important;
+    border-right-color:var(--g-border) !important;
+}
+body.light-mode .menu > li{
+    color:var(--g-text) !important;
+}
+body.light-mode .menu > li:hover{
+    background:rgba(59,130,246,.06) !important;
+    color:var(--g-primary) !important;
+}
+body.light-mode .menu-icon{ color:var(--g-text-soft) !important; }
+body.light-mode .menu > li:hover .menu-icon{ color:var(--g-primary) !important; }
+body.light-mode .menu-section-label{ color:var(--g-text-soft) !important; }
+body.light-mode .submenu{ background:var(--g-surface-2) !important; }
+body.light-mode .submenu li{ color:var(--g-text) !important; }
+body.light-mode .submenu li:hover{ color:var(--g-primary) !important; background:rgba(59,130,246,.06) !important; }
+
+/* ---- Notification Dropdown ---- */
+body.light-mode .notif-dropdown{
+    background:var(--g-surface) !important;
+    border-color:var(--g-border) !important;
+}
+body.light-mode .notif-item{
+    border-bottom-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .notif-msg{ color:var(--g-text) !important; }
+body.light-mode .notif-time{ color:var(--g-text-soft) !important; }
+body.light-mode .notif-foot{ border-top-color:var(--g-border) !important; }
+body.light-mode .notif-head{
+    background:var(--g-surface-2) !important;
+    border-bottom-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Quick Action Buttons ---- */
+body.light-mode .qa-btn{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .qa-btn h4{ color:var(--g-text) !important; }
+body.light-mode .qa-btn p{ color:var(--g-text-soft) !important; }
+body.light-mode .qa-ic{
+    background:rgba(59,130,246,.10) !important;
+    color:var(--g-primary) !important;
+}
+body.light-mode .qa-btn:hover .qa-ic{
+    background:var(--g-primary) !important;
+    color:#fff !important;
+}
+
+/* ---- Tables ---- */
+body.light-mode table,
+body.light-mode .cd-table{ color:var(--g-text) !important; }
+body.light-mode th{
+    background:var(--g-surface-2) !important;
+    color:var(--g-text) !important;
+    border-color:var(--g-border) !important;
+}
+body.light-mode td{
+    color:var(--g-text) !important;
+    border-color:var(--g-border) !important;
+}
+body.light-mode tr:nth-child(even) td{
+    background:rgba(241,245,249,.5) !important;
+}
+body.light-mode tr:hover td{
+    background:rgba(59,130,246,.05) !important;
+}
+
+/* ---- Stat Cards / KPI ---- */
+body.light-mode .stat-card{
+    background:var(--g-surface) !important;
+    border-color:var(--g-border) !important;
+}
+body.light-mode .kpi-label{ color:var(--g-text-soft) !important; }
+body.light-mode .info-card{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Activity Log ---- */
+body.light-mode .activity-item{ color:var(--g-text) !important; border-bottom-color:var(--g-border) !important; }
+body.light-mode .act-label{ color:var(--g-text) !important; }
+body.light-mode .act-time{ color:var(--g-text-soft) !important; }
+body.light-mode .act-type{ background:rgba(59,130,246,.10) !important; color:var(--g-primary-2) !important; }
+
+/* ---- Dataset History ---- */
+body.light-mode .history-item,
+body.light-mode .dataset-item{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .history-name,
+body.light-mode .dataset-name{ color:var(--g-text) !important; }
+body.light-mode .history-meta,
+body.light-mode .dataset-meta{ color:var(--g-text-soft) !important; }
+
+/* ---- Insight Cards ---- */
+body.light-mode .auto-insight{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .highlight-card{
+    background:var(--g-surface) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Page tabs ---- */
+body.light-mode .page-tab{
+    color:var(--g-text-soft) !important;
+    border-bottom-color:transparent !important;
+}
+body.light-mode .page-tab:hover{ color:var(--g-primary) !important; }
+
+/* ---- Viz chips ---- */
+body.light-mode .viz-chip{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+
+/* ---- Misc text spans that could be stranded ---- */
+body.light-mode .quality-meta,
+body.light-mode .qrow,
+body.light-mode .mini-table td{ color:var(--g-text) !important; }
+body.light-mode .qrow .q-label{ color:var(--g-text-soft) !important; }
+
+/* ---- Settings page specific ---- */
+body.light-mode .settings-topbar{
+    background:rgba(255,255,255,.95) !important;
+    border-bottom-color:var(--g-border) !important;
+}
+body.light-mode .settings-brand h2{ color:var(--g-text) !important; }
+body.light-mode .settings-brand span{ color:var(--g-text-soft) !important; }
+body.light-mode .settings-theme-toggle{
+    background:var(--g-surface-2) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .tab{ color:var(--g-text-soft) !important; }
+body.light-mode .tab.active{ color:var(--g-primary) !important; }
+body.light-mode .tabs{ border-bottom-color:var(--g-border) !important; }
+body.light-mode .flash.success{ background:rgba(34,197,94,.12) !important; color:#15803d !important; border-color:rgba(34,197,94,.30) !important; }
+body.light-mode .flash.error{ background:rgba(239,68,68,.10) !important; color:#b91c1c !important; border-color:rgba(239,68,68,.28) !important; }
+
+/* ---- Delete Account Section (Revisi 40) ---- */
+body.light-mode .danger-zone-card{
+    background:var(--g-surface) !important;
+    border-color:#fca5a5 !important;
+}
+body.light-mode .danger-zone-card h3{ color:#b91c1c !important; }
+body.light-mode .danger-zone-card p{ color:var(--g-text) !important; }
+body.light-mode .btn-danger{
+    background:#ef4444 !important;
+    color:#ffffff !important;
+    border-color:#ef4444 !important;
+}
+body.light-mode .btn-danger:hover{ background:#dc2626 !important; }
+body.light-mode .delete-modal-box{
+    background:var(--g-surface) !important;
+    border-color:#fca5a5 !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .delete-modal-box h3{ color:#b91c1c !important; }
+body.light-mode .delete-modal-box p{ color:var(--g-text) !important; }
+body.light-mode .delete-modal-box .warning-text{ color:#b91c1c !important; }
+body.light-mode .delete-modal-box input{
+    background:var(--g-surface-2) !important;
+    border-color:#fca5a5 !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .delete-modal-box input:focus{ border-color:#ef4444 !important; box-shadow:0 0 0 3px rgba(239,68,68,.15) !important; }
+body.light-mode .delete-modal-overlay{ background:rgba(15,23,42,.50) !important; }
+
+/* ---- Auth pages: forgot password ---- */
+body.light-mode .forgot-box{
+    background:var(--g-surface) !important;
+    border-color:var(--g-border) !important;
+    color:var(--g-text) !important;
+}
+body.light-mode .forgot-box h2{ color:var(--g-text) !important; }
+body.light-mode .forgot-box p{ color:var(--g-text-soft) !important; }

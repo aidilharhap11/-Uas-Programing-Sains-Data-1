@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengaturan - Auto EDA Insight</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/darkmode.css') }}">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        body{background:var(--bg,#0f172a);color:var(--text);min-height:100vh;}
+        /* PERBAIKAN 4 — header selaras dengan dashboard (logo + nama halaman) */
+        .settings-topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;
+            padding:16px 24px;border-bottom:1px solid var(--border);background:var(--card);
+            position:sticky;top:0;z-index:30;backdrop-filter:blur(8px);}
+        .settings-brand{display:flex;align-items:center;gap:12px;}
+        .settings-brand .logo-badge{width:42px;height:42px;border-radius:12px;background:var(--card2);
+            border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+        .settings-brand .logo-badge img{width:100%;height:100%;object-fit:contain;}
+        .settings-brand h2{font-size:16px;font-weight:800;color:var(--text);line-height:1.1;}
+        .settings-brand span{font-size:12px;color:var(--text-secondary);}
+        .settings-topbar-actions{display:flex;align-items:center;gap:10px;}
+        /* Tombol "Kembali ke Dashboard" yang prominent */
+        .btn-back-prominent{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
+            background:var(--primary);color:#fff;font-weight:700;font-size:14px;text-decoration:none;
+            border:none;cursor:pointer;transition:.15s;box-shadow:0 6px 18px rgba(59,130,246,.28);}
+        .btn-back-prominent:hover{background:var(--primary-hover,#2563eb);transform:translateY(-1px);}
+        .settings-theme-toggle{background:var(--card2);border:1px solid var(--border);color:var(--text);
+            width:42px;height:42px;border-radius:10px;cursor:pointer;font-size:16px;}
+        .settings-wrap{max-width:820px;margin:0 auto;padding:32px 20px;}
+        .tabs{display:flex;gap:8px;margin-bottom:24px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+        .tab{padding:12px 20px;cursor:pointer;font-weight:600;font-size:14px;color:var(--text-secondary);border-bottom:2px solid transparent;}
+        .tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+        .tab.tab-danger{color:#ef4444;}
+        .tab.tab-danger.active{color:#ef4444;border-bottom-color:#ef4444;}
+        .tab.tab-danger:hover{color:#dc2626;}
+        .tab-panel{display:none;}
+        .tab-panel.active{display:block;}
+        .field{margin-bottom:18px;}
+        .field label{display:block;font-size:13px;font-weight:600;margin-bottom:7px;color:var(--text);}
+        .field input,.field select{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;outline:none;}
+        .field input:focus{border-color:var(--primary);}
+        .avatar-row{display:flex;align-items:center;gap:18px;margin-bottom:22px;flex-wrap:wrap;}
+        .avatar-lg{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--primary);}
+        .avatar-default{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary);color:#fff;font-size:34px;font-weight:700;}
+        .btn{background:var(--primary);color:#fff;border:none;padding:12px 22px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;}
+        .btn:hover{background:var(--primary-hover,#2563eb);}
+        .flash{padding:12px 16px;border-radius:10px;margin-bottom:18px;font-size:14px;}
+        .flash.success{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.35);}
+        .flash.error{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35);}
+        @media(max-width:560px){.settings-brand span{display:none;}}
+    </style>
+</head>
+<body>
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+<!-- PERBAIKAN 4 — header dengan logo Auto EDA + nama halaman + tombol kembali prominent -->
+<div class="settings-topbar">
+    <div class="settings-brand">
+        <div class="logo-badge"><img src="{{ url_for('static', filename='images/Logo_ITSB.png') }}" alt="Logo"></div>
+        <div><h2>Auto EDA</h2><span>Pengaturan</span></div>
+    </div>
+    <div class="settings-topbar-actions">
+        <button id="themeToggle" class="settings-theme-toggle" title="Ganti tema">🌙</button>
+        <a href="/dashboard" class="btn-back-prominent"><i class="fa-solid fa-arrow-left"></i> Kembali ke Dashboard</a>
+    </div>
+</div>
+
+<div class="settings-wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash {{ category }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="page-header"><h1>Pengaturan</h1><p>Kelola profil, keamanan, dan preferensi Anda</p></div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('profile', this)" data-i18n-text-id="settingsTabProfile"><i class="fa-solid fa-user"></i> <span data-i18n="settings.tabProfile">Profil</span></div>
+        <div class="tab" onclick="switchTab('security', this)" data-i18n-text-id="settingsTabSecurity"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="settings.tabSecurity">Keamanan</span></div>
+        <div class="tab" onclick="switchTab('preferences', this)" data-i18n-text-id="settingsTabPref"><i class="fa-solid fa-sliders"></i> <span data-i18n="settings.tabPreferences">Preferensi</span></div>
+        <div class="tab tab-danger" onclick="switchTab('delete-account', this)"><i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.tabDeleteAccount">Hapus Akun</span></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="profile" class="tab-panel active">
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-id-card"></i> Informasi Profil</div>
+            <form action="/profile/update" method="POST" enctype="multipart/form-data">
+                <div class="avatar-row">
+                    {% if user and user.photo %}
+                        <img class="avatar-lg" src="{{ url_for('static', filename='uploads/avatars/' ~ user.photo) }}" alt="avatar">
+                    {% else %}
+                        <div class="avatar-default">{{ (user.full_name[0] if user and user.full_name else 'U')|upper }}</div>
+                    {% endif %}
+                    <div>
+                        <label style="font-size:13px;font-weight:600;display:block;margin-bottom:7px;">Foto Profil</label>
+                        <input type="file" name="photo" accept="image/*">
+                        <p style="font-size:12px;color:var(--text-secondary);margin-top:6px;">PNG / JPG. Ditampilkan pada topbar setelah diunggah.</p>
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Nama Lengkap</label>
+                    <input type="text" name="full_name" value="{{ user.full_name if user else '' }}" required>
+                </div>
+                <div class="field">
+                    <label>Email</label>
+                    <input type="email" name="email" value="{{ user.email if user else '' }}" required>
+                </div>
+                <button class="btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Simpan Profil</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SECURITY -->
+    <div id="security" class="tab-panel">
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-lock"></i> Ganti Password</div>
+            <form action="/security/password" method="POST">
+                <div class="field"><label>Password Saat Ini</label><input type="password" name="current_password" required></div>
+                <div class="field"><label>Password Baru</label><input type="password" name="new_password" minlength="8" required></div>
+                <button class="btn" type="submit"><i class="fa-solid fa-key"></i> Perbarui Password</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PREFERENCES -->
+    <div id="preferences" class="tab-panel">
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-language"></i> <span data-i18n="settings.langTitle">Bahasa</span></div>
+            <div class="field">
+                <label data-i18n="settings.langLabel">Bahasa Tampilan</label>
+                <select id="langSelect">
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                </select>
+                <p style="font-size:12px;color:var(--text-secondary);margin-top:8px;" data-i18n="settings.langHint">Perubahan bahasa langsung diterapkan dan tersimpan di peramban Anda.</p>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-palette"></i> <span data-i18n="settings.themeTitle">Tampilan</span></div>
+            <form action="/preferences" method="POST">
+                <div class="field">
+                    <label data-i18n="settings.themeLabel">Tema Default</label>
+                    <select name="theme">
+                        <option value="dark" {% if user and user.theme == 'dark' %}selected{% endif %} data-i18n="settings.themeDark">Gelap</option>
+                        <option value="light" {% if user and user.theme == 'light' %}selected{% endif %} data-i18n="settings.themeLight">Terang</option>
+                    </select>
+                </div>
+                <button class="btn" type="submit"><i class="fa-solid fa-check"></i> <span data-i18n="settings.savePrefBtn">Simpan Preferensi</span></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- HAPUS AKUN -->
+    <div id="delete-account" class="tab-panel">
+        <div class="panel danger-zone-card" style="border:2px solid #ef4444 !important;">
+            <div class="panel-title" style="color:#ef4444;"><i class="fa-solid fa-triangle-exclamation" style="background:rgba(239,68,68,.15);color:#ef4444;"></i> <span data-i18n="settings.deleteAccountTitle">Hapus Akun Permanen</span></div>
+            <div style="padding:4px 0 20px;">
+                <div style="display:flex;align-items:flex-start;gap:16px;padding:18px;background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.25);border-radius:12px;margin-bottom:22px;">
+                    <i class="fa-solid fa-circle-exclamation" style="font-size:28px;color:#ef4444;flex-shrink:0;margin-top:2px;"></i>
+                    <div>
+                        <p style="font-weight:700;font-size:15px;color:#ef4444;margin:0 0 6px;" data-i18n="settings.deleteWarningTitle">Tindakan ini tidak dapat dibatalkan.</p>
+                        <p style="font-size:13px;color:var(--text-secondary);margin:0;" data-i18n="settings.deleteWarningDesc">Seluruh data akun akan dihapus secara permanen dari sistem, termasuk profil, riwayat dataset, log aktivitas, dan semua data terkait.</p>
+                    </div>
+                </div>
+                <ul style="font-size:13px;color:var(--text-secondary);padding-left:20px;margin:0 0 22px;">
+                    <li data-i18n="settings.deleteItem1">Profil dan informasi akun</li>
+                    <li data-i18n="settings.deleteItem2">Riwayat dataset yang diunggah</li>
+                    <li data-i18n="settings.deleteItem3">Log aktivitas dan notifikasi</li>
+                    <li data-i18n="settings.deleteItem4">Semua pengaturan dan preferensi</li>
+                </ul>
+                <button class="btn btn-danger" onclick="openDeleteModal()" style="background:#ef4444;border:none;padding:13px 28px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:9px;color:#fff;transition:.15s;">
+                    <i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.deleteBtn">Hapus Akun Saya</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DELETE ACCOUNT MODAL -->
+<div id="deleteAccountModal" class="delete-modal-overlay" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px;" onclick="handleModalOverlayClick(event)">
+    <div class="delete-modal-box" style="background:var(--card,#1e293b);border:2px solid #ef4444;border-radius:18px;max-width:480px;width:100%;padding:0;overflow:hidden;box-shadow:0 24px 64px rgba(239,68,68,.25);">
+        <div style="background:rgba(239,68,68,.12);border-bottom:1px solid rgba(239,68,68,.25);padding:22px 28px;display:flex;align-items:center;gap:14px;">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(239,68,68,.20);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="fa-solid fa-triangle-exclamation" style="font-size:20px;color:#ef4444;"></i>
+            </div>
+            <div>
+                <h3 style="margin:0;font-size:17px;font-weight:800;color:#ef4444;" data-i18n="settings.modalTitle">Hapus Akun Permanen</h3>
+                <p style="margin:0;font-size:12px;color:var(--text-secondary);" data-i18n="settings.modalSubtitle">Konfirmasi identitas Anda untuk melanjutkan</p>
+            </div>
+            <button onclick="closeDeleteModal()" style="margin-left:auto;background:none;border:none;color:var(--text-secondary);font-size:20px;cursor:pointer;line-height:1;">&times;</button>
+        </div>
+        <div style="padding:24px 28px;">
+            <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.22);border-radius:10px;padding:14px 16px;margin-bottom:20px;">
+                <p style="margin:0;font-size:13px;color:var(--text);font-weight:600;" data-i18n="settings.modalWarning">Tindakan ini tidak dapat dibatalkan. Seluruh data akun akan dihapus secara permanen dari sistem.</p>
+            </div>
+            <div style="margin-bottom:20px;">
+                <label style="display:block;font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text);" data-i18n="settings.modalPasswordLabel">Masukkan Password Saat Ini</label>
+                <div style="position:relative;">
+                    <input type="password" id="deletePasswordInput" placeholder="••••••••" style="width:100%;padding:13px 44px 13px 14px;border-radius:10px;border:1.5px solid rgba(239,68,68,.35);background:var(--card2,#0f172a);color:var(--text);font-size:14px;outline:none;box-sizing:border-box;transition:.2s;" oninput="clearDeleteError()">
+                    <button type="button" onclick="toggleDeletePw()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-secondary);cursor:pointer;padding:0;font-size:15px;" id="deletePwToggle"><i class="fa-solid fa-eye"></i></button>
+                </div>
+                <div id="deleteErrorMsg" style="display:none;margin-top:8px;font-size:12px;color:#ef4444;font-weight:600;"></div>
+            </div>
+            <div style="display:flex;gap:12px;">
+                <button onclick="closeDeleteModal()" style="flex:1;padding:13px;border-radius:10px;border:1px solid var(--border);background:var(--card2,#0f172a);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;transition:.15s;" data-i18n="settings.modalCancelBtn">Batal</button>
+                <button onclick="confirmDeleteAccount()" style="flex:1;padding:13px;border-radius:10px;border:none;background:#ef4444;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:8px;" id="deleteConfirmBtn">
+                    <i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.modalConfirmBtn">Hapus Akun</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ---- Tab switching ---- */
+function switchTab(id, el){
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    var panel = document.getElementById(id);
+    if(panel) panel.classList.add('active');
+    if(el) el.classList.add('active');
+}
+
+/* ---- Handle ?tab= from URL ---- */
+(function(){
+    var params = new URLSearchParams(window.location.search);
+    var tab = params.get('tab');
+    if(tab){
+        var el = document.querySelector('[onclick*="' + tab + '"]');
+        if(el) switchTab(tab, el);
+    }
+})();
+
+/* ---- Theme select sync ---- */
+if(localStorage.getItem('theme')==='light'){document.body.classList.add('light-mode');}
+(function(){
+    var sel = document.querySelector('select[name="theme"]');
+    if(!sel) return;
+    try{ sel.value = localStorage.getItem('theme')==='light' ? 'light' : 'dark'; }catch(e){}
+    sel.addEventListener('change', function(){
+        if(window.AppTheme){ window.AppTheme.set(sel.value); }
+        else { document.body.classList.toggle('light-mode', sel.value==='light');
+               try{localStorage.setItem('theme', sel.value);}catch(e){} }
+    });
+})();
+
+/* ---- Language select sync ---- */
+(function(){
+    var langSel = document.getElementById('langSelect');
+    if(!langSel) return;
+    var cur = 'id';
+    try{ cur = localStorage.getItem('lang') || 'id'; }catch(e){}
+    langSel.value = (cur === 'en') ? 'en' : 'id';
+    langSel.addEventListener('change', function(){
+        if(window.AppLang){ window.AppLang.set(langSel.value); }
+        else if(window.setLanguage){ window.setLanguage(langSel.value); }
+        else { try{ localStorage.setItem('lang', langSel.value); }catch(e){} }
+    });
+})();
+
+/* ---- Delete Account Modal ---- */
+function getLang(){ try{ return localStorage.getItem('lang') || 'id'; }catch(e){ return 'id'; } }
+
+var _deleteLabels = {
+    id: {
+        passwordRequired: 'Password wajib diisi.',
+        wrongPassword: 'Password salah. Akun tidak dihapus.',
+        deleting: 'Menghapus...',
+        success: 'Akun berhasil dihapus. Mengalihkan...',
+        error: 'Terjadi kesalahan. Coba lagi.'
+    },
+    en: {
+        passwordRequired: 'Password is required.',
+        wrongPassword: 'Incorrect password. Account was not deleted.',
+        deleting: 'Deleting...',
+        success: 'Account deleted successfully. Redirecting...',
+        error: 'An error occurred. Please try again.'
+    }
+};
+
+function getLabel(key){ var l = getLang(); return (_deleteLabels[l]||_deleteLabels['id'])[key] || key; }
+
+function openDeleteModal(){
+    var modal = document.getElementById('deleteAccountModal');
+    modal.style.display = 'flex';
+    document.getElementById('deletePasswordInput').value = '';
+    document.getElementById('deleteErrorMsg').style.display = 'none';
+    setTimeout(function(){ document.getElementById('deletePasswordInput').focus(); }, 80);
+}
+
+function closeDeleteModal(){
+    document.getElementById('deleteAccountModal').style.display = 'none';
+}
+
+function handleModalOverlayClick(e){
+    if(e.target === document.getElementById('deleteAccountModal')) closeDeleteModal();
+}
+
+function clearDeleteError(){
+    document.getElementById('deleteErrorMsg').style.display = 'none';
+}
+
+function toggleDeletePw(){
+    var inp = document.getElementById('deletePasswordInput');
+    var icon = document.querySelector('#deletePwToggle i');
+    if(inp.type === 'password'){
+        inp.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash';
+    } else {
+        inp.type = 'password';
+        icon.className = 'fa-solid fa-eye';
+    }
+}
+
+function showDeleteError(msg){
+    var el = document.getElementById('deleteErrorMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+
+function confirmDeleteAccount(){
+    var pw = document.getElementById('deletePasswordInput').value.trim();
+    if(!pw){ showDeleteError(getLabel('passwordRequired')); return; }
+
+    var btn = document.getElementById('deleteConfirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>' + getLabel('deleting') + '</span>';
+
+    var fd = new FormData();
+    fd.append('confirm_password', pw);
+
+    fetch('/account/delete', {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+        if(data.ok){
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>' + getLabel('success') + '</span>';
+            btn.style.background = '#22c55e';
+            setTimeout(function(){ window.location.href = '/'; }, 1400);
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> <span>' + (getLang()==='en'?'Delete Account':'Hapus Akun') + '</span>';
+            if(data.message === 'WRONG_PASSWORD'){
+                showDeleteError(getLabel('wrongPassword'));
+            } else if(data.message === 'PASSWORD_REQUIRED'){
+                showDeleteError(getLabel('passwordRequired'));
+            } else {
+                showDeleteError(getLabel('error'));
+            }
+        }
+    })
+    .catch(function(){
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> <span>' + (getLang()==='en'?'Delete Account':'Hapus Akun') + '</span>';
+        showDeleteError(getLabel('error'));
+    });
+}
+
+/* ---- Keyboard: Escape closes modal ---- */
+document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closeDeleteModal();
+});
+</script>
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+</body>
+</html>

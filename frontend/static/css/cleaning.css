@@ -1,0 +1,355 @@
+/* ============================================================
+   cleaning.css — UI additions for the dosen revisions.
+   Loaded after dashboard.css. Pure additions, theme-aware via
+   the existing CSS variables (no override of existing rules).
+   Covers: Back-to-Top, Sidebar Collapse, Interactive Cleaning,
+   Dataset History, PCA/KMeans summary, Report button polish.
+   ============================================================ */
+
+/* ---------- REVISI 1 — Back To Top floating button ---------- */
+/* PERBAIKAN 3 — backToTop digeser ke atas agar tidak bertumpuk dengan helpFab */
+#backToTop{
+    position:fixed; right:26px; bottom:100px; z-index:9001;
+    width:48px; height:48px; border-radius:14px; border:1px solid var(--border);
+    background:var(--primary); color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:18px;
+    box-shadow:0 10px 28px rgba(59,130,246,.45);
+    opacity:0; visibility:hidden; transform:translateY(16px) scale(.92);
+    transition:opacity .28s ease, transform .28s ease, background .2s, box-shadow .2s;
+}
+#backToTop.show{ opacity:1; visibility:visible; transform:translateY(0) scale(1); }
+#backToTop:hover{ background:var(--primary-hover); transform:translateY(-3px) scale(1.05);
+    box-shadow:0 14px 34px rgba(59,130,246,.6); }
+#backToTop:active{ transform:translateY(0) scale(.96); }
+body.light-mode #backToTop{ box-shadow:0 10px 28px rgba(37,99,235,.3); }
+@media(max-width:600px){ #backToTop{ right:16px; bottom:94px; width:44px; height:44px; } }
+
+/* PERBAIKAN 3 — helpFab tetap di bottom:24px, z-index aman di bawah modal */
+#helpFab{
+    position:fixed; bottom:24px; right:24px;
+    width:52px; height:52px; border-radius:50%;
+    background:var(--primary); color:#fff; border:none;
+    cursor:pointer; font-size:20px; z-index:9000;
+    box-shadow:0 8px 24px rgba(59,130,246,.4);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .15s, box-shadow .15s;
+}
+#helpFab:hover{ transform:translateY(-2px); box-shadow:0 12px 28px rgba(59,130,246,.5); }
+@media(max-width:600px){ #helpFab{ right:16px; bottom:16px; width:46px; height:46px; font-size:18px; } }
+
+/* ---------- REVISI 7 — Sidebar Collapse / Expand ---------- */
+.sidebar-toggle{
+    width:40px; height:40px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer; font-size:16px;
+    display:flex; align-items:center; justify-content:center; transition:.18s; flex-shrink:0;
+    margin-right:14px;
+}
+.sidebar-toggle:hover{ border-color:var(--primary); color:var(--primary); }
+
+/* Collapsed state — driven by .sidebar-collapsed on .dashboard-container */
+.dashboard-container.sidebar-collapsed{ --sidebar-w:74px; }
+.dashboard-container.sidebar-collapsed .sidebar{ padding:20px 10px; }
+.dashboard-container.sidebar-collapsed .logo-text,
+.dashboard-container.sidebar-collapsed .menu-label,
+.dashboard-container.sidebar-collapsed .menu-section-label,
+.dashboard-container.sidebar-collapsed .chevron,
+.dashboard-container.sidebar-collapsed .submenu{ display:none !important; }
+.dashboard-container.sidebar-collapsed .logo-section{ justify-content:center; padding:8px 0 22px; }
+.dashboard-container.sidebar-collapsed .menu > li{ justify-content:center; padding:12px 0; }
+.dashboard-container.sidebar-collapsed .menu > li .menu-left{ justify-content:center; gap:0; }
+.dashboard-container.sidebar-collapsed .menu i.menu-icon{ font-size:17px; }
+/* tooltip on hover when collapsed */
+.dashboard-container.sidebar-collapsed .menu > li{ position:relative; }
+.dashboard-container.sidebar-collapsed .menu > li:hover::after{
+    content:attr(data-tip); position:absolute; left:70px; top:50%; transform:translateY(-50%);
+    background:var(--card); color:var(--text); border:1px solid var(--border);
+    padding:6px 12px; border-radius:8px; font-size:12px; white-space:nowrap; z-index:500;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.sidebar, .main-content{ transition:width .3s ease, margin-left .3s ease, padding .3s ease; }
+
+/* ---------- REVISI 2 — Interactive Data Cleaning ---------- */
+/* Make KPI cleaning cards look clickable */
+.clean-clickable{ cursor:pointer; position:relative; }
+.clean-clickable::after{
+    content:'\f0a4'; font-family:'Font Awesome 6 Free'; font-weight:900;
+    position:absolute; top:12px; right:14px; font-size:12px; color:var(--text-secondary);
+    opacity:.5; transition:.2s;
+}
+.clean-clickable:hover{ border-color:var(--primary) !important;
+    transform:translateY(-4px); box-shadow:0 10px 28px rgba(59,130,246,.25); }
+.clean-clickable:hover::after{ opacity:1; color:var(--primary); }
+.clean-hint{ font-size:11px; color:var(--primary); font-weight:600; margin-top:4px; }
+
+/* The cleaning detail modal reuses .modal-overlay/.modal-box from dashboard.css */
+#cleanDetailBox{ width:min(880px,96vw); height:auto; max-height:90vh; }
+.cd-section{ margin-bottom:18px; }
+.cd-section h4{ font-size:13px; font-weight:700; margin-bottom:10px; display:flex;
+    align-items:center; gap:8px; color:var(--text); }
+.cd-section h4 i{ color:var(--primary); }
+.cd-stat-row{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+.cd-stat{ background:var(--card2); border:1px solid var(--border); border-radius:12px;
+    padding:12px 16px; min-width:120px; }
+.cd-stat .v{ font-size:24px; font-weight:800; line-height:1; }
+.cd-stat .l{ font-size:11px; color:var(--text-secondary); margin-top:4px; }
+.cd-table-wrap{ overflow:auto; max-height:240px; border:1px solid var(--border); border-radius:10px; }
+.cd-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+.cd-table th,.cd-table td{ padding:8px 12px; text-align:left; border-bottom:1px solid var(--border);
+    white-space:nowrap; }
+.cd-table th{ background:var(--card2); position:sticky; top:0; font-weight:700; z-index:2; }
+.cd-col-list{ display:flex; flex-direction:column; gap:8px; max-height:230px; overflow:auto; padding-right:4px; }
+.cd-col-item{ display:flex; align-items:center; gap:10px; background:var(--card2);
+    border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:13px; }
+.cd-col-item input[type=checkbox]{ width:16px; height:16px; accent-color:var(--primary); }
+.cd-col-item .cd-col-name{ font-weight:600; flex:1; }
+.cd-col-item .cd-col-meta{ font-size:11px; color:var(--text-secondary); }
+.cd-col-item .badge{ font-size:11px; }
+.cd-methods{ display:flex; gap:8px; flex-wrap:wrap; }
+.cd-method-btn{ padding:9px 16px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer; font-size:13px; font-weight:600;
+    transition:.15s; }
+.cd-method-btn:hover{ border-color:var(--primary); }
+.cd-method-btn.active{ background:var(--primary); color:#fff; border-color:var(--primary); }
+.cd-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:8px; flex-wrap:wrap; }
+.cd-execute{ background:var(--success) !important; color:#fff !important; }
+.cd-empty{ text-align:center; padding:26px; color:var(--text-secondary); font-size:13px; }
+.cd-empty i{ font-size:30px; color:var(--success); display:block; margin-bottom:10px; }
+
+/* ---------- REVISI 4 — PCA / KMeans summary ---------- */
+.pca-explained{ display:flex; gap:14px; flex-wrap:wrap; margin:0 0 14px; }
+.pca-pill{ background:var(--card2); border:1px solid var(--border); border-radius:10px;
+    padding:10px 14px; font-size:13px; }
+.pca-pill b{ color:var(--primary); }
+.cluster-summary{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+    gap:12px; margin-top:14px; }
+.cluster-card{ background:var(--card2); border:1px solid var(--border); border-left:4px solid var(--primary);
+    border-radius:12px; padding:12px 14px; }
+.cluster-card .cc-title{ font-size:12px; font-weight:700; display:flex; align-items:center; gap:7px; }
+.cluster-card .cc-dot{ width:11px; height:11px; border-radius:50%; display:inline-block; }
+.cluster-card .cc-size{ font-size:22px; font-weight:800; margin-top:6px; }
+.cluster-card .cc-lbl{ font-size:11px; color:var(--text-secondary); }
+
+/* ---------- REVISI 5 — Report button polish + downloads ---------- */
+.report-btn{
+    display:inline-flex; align-items:center; gap:10px;
+    padding:14px 24px; border-radius:12px; font-weight:700; font-size:14px;
+    text-decoration:none; cursor:pointer; border:none; letter-spacing:.2px;
+    color:#fff !important; background:linear-gradient(135deg,#3b82f6,#6366f1);
+    box-shadow:0 8px 22px rgba(59,130,246,.4); transition:transform .18s, box-shadow .2s, filter .2s;
+}
+.report-btn:hover{ transform:translateY(-2px); box-shadow:0 12px 30px rgba(59,130,246,.55);
+    filter:brightness(1.06); }
+.report-btn:active{ transform:translateY(0); }
+.report-btn.green{ background:linear-gradient(135deg,#22c55e,#16a34a); box-shadow:0 8px 22px rgba(34,197,94,.4); }
+.report-btn.green:hover{ box-shadow:0 12px 30px rgba(34,197,94,.55); }
+.report-btn i{ font-size:16px; }
+.report-actions{ display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+
+/* Download Visualization control (per-chart export) */
+.viz-dl{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:14px 0 4px; }
+.viz-dl .vdl-label{ font-size:12px; color:var(--text-secondary); font-weight:600; }
+.viz-dl select{ background:var(--card2); color:var(--text); border:1px solid var(--border);
+    padding:8px 12px; border-radius:9px; font-size:13px; }
+.viz-dl-btn{ display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:9px;
+    border:1px solid var(--border); background:var(--card2); color:var(--text); cursor:pointer;
+    font-size:13px; font-weight:600; transition:.15s; }
+.viz-dl-btn:hover{ border-color:var(--primary); color:var(--primary); }
+
+/* ---------- REVISI 6 — Dataset History ---------- */
+.history-table-wrap{ overflow-x:auto; }
+.history-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+.history-table th,.history-table td{ padding:13px 16px; text-align:left; border-bottom:1px solid var(--border); }
+.history-table th{ font-size:11px; text-transform:uppercase; letter-spacing:.6px;
+    color:var(--text-secondary); font-weight:700; }
+.history-table tr:hover td{ background:rgba(59,130,246,.06); }
+.history-table .ht-name{ font-weight:700; display:flex; align-items:center; gap:9px; }
+.history-table .ht-name i{ color:var(--primary); }
+.ht-btn{ display:inline-flex; align-items:center; gap:6px; padding:7px 13px; border-radius:8px;
+    border:1px solid var(--border); background:var(--card2); color:var(--text); cursor:pointer;
+    font-size:12.5px; font-weight:600; transition:.15s; margin-right:6px; }
+.ht-btn.reload:hover{ border-color:var(--primary); color:var(--primary); }
+.ht-btn.delete:hover{ border-color:var(--danger); color:var(--danger); }
+
+/* ---------- REVISI 3 — Univariate horizontal filter ---------- */
+.uni-filter-row{ display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; }
+.uni-filter-row > div{ display:flex; flex-direction:column; }
+.uni-filter-row .sel-label{ font-size:12px; color:var(--text-secondary); margin-bottom:6px; font-weight:600; }
+
+/* ============================================================
+   REVISI 8–15 — additional UI (language switcher, smart sidebar
+   expand, dashboard history, viz export, light/dark polish).
+   Pure additions; everything is theme-aware via CSS variables.
+   ============================================================ */
+
+/* ---------- REVISI FINAL — COLLAPSED SIDEBAR FLYOUT (Option A) ----------
+   When the sidebar is collapsed, hovering a group icon (e.g. Visualizations)
+   no longer expands the whole sidebar over the dashboard. Instead a compact
+   FLYOUT panel slides out beside the rail. It floats on top (position:fixed),
+   never pushes the layout, never covers charts, and follows the active theme.
+   Positioning is handled in cleaning.js (initSidebarFlyout). */
+.dashboard-container.sidebar-collapsed .sidebar{ overflow:visible; }
+/* REVISI 31 — saat collapsed, area menu tidak boleh memotong tooltip / flyout */
+.dashboard-container.sidebar-collapsed .menu{ overflow:visible !important; }
+
+/* A collapsed group icon advertises that it owns a submenu with a small arrow */
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn{ position:relative; }
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn::before{
+    content:'\f105'; /* fa angle-right */
+    font-family:'Font Awesome 6 Free'; font-weight:900;
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    font-size:11px; color:var(--text-secondary); opacity:.65; transition:.18s;
+}
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn:hover::before,
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn.flyout-active::before{
+    color:var(--primary); opacity:1; transform:translateY(-50%) translateX(2px);
+}
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn.flyout-active{
+    background:rgba(59,130,246,.16); color:var(--text);
+}
+/* Group icons never show the plain tooltip — the flyout already names the group */
+.dashboard-container.sidebar-collapsed .menu > li.dropdown-btn:hover::after{ display:none !important; }
+
+/* The flyout panel itself (the real .submenu, repositioned by JS) */
+.dashboard-container.sidebar-collapsed .submenu.flyout-open{
+    display:block !important;
+    position:fixed;
+    max-height:none; overflow:visible;
+    margin:0; padding:8px;
+    min-width:214px;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    box-shadow:0 22px 60px rgba(0,0,0,.45);
+    z-index:1300;
+    animation:flyoutIn .16s cubic-bezier(.16,1,.3,1);
+}
+/* Group title header inside the flyout */
+.dashboard-container.sidebar-collapsed .submenu.flyout-open::before{
+    content:attr(data-flyout-title);
+    display:block;
+    font-size:10px; font-weight:800; letter-spacing:1.1px; text-transform:uppercase;
+    color:var(--text-secondary);
+    padding:6px 12px 9px; margin-bottom:6px;
+    border-bottom:1px solid var(--border);
+}
+/* Invisible bridge on the left edge keeps the gap between rail and panel hoverable */
+.dashboard-container.sidebar-collapsed .submenu.flyout-open::after{
+    content:''; position:absolute; left:-12px; top:0; width:12px; height:100%;
+}
+.dashboard-container.sidebar-collapsed .submenu.flyout-open li{
+    padding:10px 12px; padding-left:14px; border-radius:9px; margin-bottom:2px;
+    white-space:nowrap;
+}
+.dashboard-container.sidebar-collapsed .submenu.flyout-open li:hover{
+    background:rgba(59,130,246,.12); color:var(--text);
+}
+.dashboard-container.sidebar-collapsed .submenu.flyout-open li.active-menu{
+    background:rgba(59,130,246,.18); color:#60a5fa;
+}
+@keyframes flyoutIn{ from{opacity:0; transform:translateX(-8px);} to{opacity:1; transform:none;} }
+
+/* Light-mode flyout shadow a touch softer */
+body.light-mode .dashboard-container.sidebar-collapsed .submenu.flyout-open{
+    box-shadow:0 22px 60px rgba(15,23,42,.20);
+}
+
+/* ---------- REVISI 8 — LANGUAGE SWITCHER ---------- */
+.lang-switcher{ display:inline-flex; align-items:center; gap:0; border:1px solid var(--border);
+    border-radius:10px; overflow:hidden; background:var(--card2); margin-right:4px; }
+.lang-btn{ border:none; background:transparent; color:var(--text-secondary); cursor:pointer;
+    font-size:12px; font-weight:700; padding:8px 12px; transition:.15s; letter-spacing:.3px;
+    display:flex; align-items:center; gap:6px; }
+.lang-btn:hover{ color:var(--text); }
+.lang-btn.active{ background:var(--primary); color:#fff; }
+.lang-switcher .lang-globe{ padding:0 8px; color:var(--text-secondary); font-size:13px; }
+
+/* ---------- REVISI 10 — DASHBOARD HISTORY MINI ---------- */
+.dh-list{ display:flex; flex-direction:column; gap:10px; }
+.dh-card{ display:flex; align-items:center; gap:14px; background:var(--card2);
+    border:1px solid var(--border); border-radius:12px; padding:12px 14px; transition:.15s; }
+.dh-card:hover{ border-color:var(--primary); }
+.dh-ic{ width:42px; height:42px; border-radius:11px; flex-shrink:0; display:flex;
+    align-items:center; justify-content:center; font-size:17px;
+    background:rgba(59,130,246,.15); color:#60a5fa; }
+.dh-main{ flex:1; min-width:0; }
+.dh-main h4{ font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; color:var(--text); }
+.dh-main p{ font-size:11.5px; color:var(--text-secondary); margin-top:2px; }
+.dh-fmt{ display:inline-block; font-size:10px; font-weight:700; letter-spacing:.4px;
+    padding:2px 7px; border-radius:6px; background:rgba(99,102,241,.16); color:#a5b4fc; margin-left:6px; }
+.dh-actions{ display:flex; gap:6px; flex-shrink:0; }
+.dh-btn{ width:34px; height:34px; border-radius:9px; border:1px solid var(--border);
+    background:var(--card); color:var(--text-secondary); cursor:pointer; font-size:13px;
+    display:flex; align-items:center; justify-content:center; transition:.15s; }
+.dh-btn.reload:hover{ border-color:var(--primary); color:var(--primary); }
+.dh-btn.open:hover{ border-color:var(--success); color:var(--success); }
+.dh-btn.del:hover{ border-color:var(--danger); color:var(--danger); }
+.dh-empty{ text-align:center; padding:24px; color:var(--text-secondary); font-size:13px; }
+.dh-empty i{ font-size:26px; display:block; margin-bottom:8px; color:var(--primary); }
+
+/* ---------- REVISI 14 — DOWNLOAD VISUALIZATION (multi-select) ---------- */
+.viz-pick-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; margin:8px 0 16px; }
+.viz-pick{ display:flex; align-items:center; gap:10px; background:var(--card2);
+    border:1px solid var(--border); border-radius:10px; padding:11px 13px; cursor:pointer;
+    font-size:13px; font-weight:600; color:var(--text); transition:.15s; user-select:none; }
+.viz-pick:hover{ border-color:var(--primary); }
+.viz-pick input{ width:16px; height:16px; accent-color:var(--primary); }
+.viz-pick i{ color:var(--primary); width:18px; text-align:center; }
+.viz-pick.checked{ border-color:var(--primary); background:rgba(59,130,246,.1); }
+.viz-fmt-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+.viz-fmt-row .vf-label{ font-size:12px; color:var(--text-secondary); font-weight:700; }
+.viz-fmt-pills{ display:inline-flex; gap:6px; flex-wrap:wrap; }
+.vf-pill{ padding:8px 15px; border-radius:9px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer; font-size:12.5px; font-weight:700;
+    transition:.15s; }
+.vf-pill:hover{ border-color:var(--primary); }
+.vf-pill.active{ background:var(--primary); color:#fff; border-color:var(--primary); }
+
+/* ---------- REVISI 12 — cleaning highlight + before/after ---------- */
+.cd-ba{ display:flex; gap:14px; flex-wrap:wrap; margin:4px 0 10px; }
+.cd-ba-card{ flex:1; min-width:150px; background:var(--card2); border:1px solid var(--border);
+    border-radius:12px; padding:14px 16px; }
+.cd-ba-card .l{ font-size:11px; color:var(--text-secondary); text-transform:uppercase;
+    letter-spacing:.5px; font-weight:700; margin-bottom:8px; }
+.cd-ba-nums{ display:flex; align-items:center; gap:12px; }
+.cd-ba-before{ font-size:22px; font-weight:800; color:var(--danger); }
+.cd-ba-after{ font-size:22px; font-weight:800; color:var(--success); }
+.cd-ba-arrow{ color:var(--text-secondary); font-size:14px; }
+.cd-table td.cell-out{ background:rgba(239,68,68,.22); color:#fca5a5; font-weight:700; border-radius:4px; }
+.cd-table td.cell-miss{ background:rgba(245,158,11,.20); color:#fbbf24; font-style:italic; }
+.cd-table tr.row-dup td{ background:rgba(245,158,11,.10); }
+body.light-mode .cd-table td.cell-out{ color:#b91c1c; }
+body.light-mode .cd-table td.cell-miss{ color:#b45309; }
+
+/* ---------- REVISI 11 — DARK / LIGHT CONSISTENCY POLISH ---------- */
+body.light-mode ::-webkit-scrollbar-thumb{ background:#cbd5e1; }
+body.light-mode ::-webkit-scrollbar-thumb:hover{ background:#94a3b8; }
+body.light-mode #toast{ box-shadow:0 18px 50px rgba(15,23,42,.18); }
+body.light-mode .modal-box{ box-shadow:0 30px 80px rgba(15,23,42,.25); }
+body.light-mode .search-results,
+body.light-mode .notif-dropdown{ box-shadow:0 14px 40px rgba(15,23,42,.16); }
+body.light-mode .dash-thumb-card:hover{ box-shadow:0 8px 28px rgba(15,23,42,.14); }
+body.light-mode .sidebar:hover{ box-shadow:14px 0 40px rgba(15,23,42,.15); }
+/* selectors / option contrast in light mode */
+body.light-mode .selector option,
+body.light-mode #cleaning-page .selector option{ color:#0f172a; background:#fff; }
+.selector option{ background:var(--card); color:var(--text); }
+/* ensure dropdown menu items stay legible on both themes */
+.search-item, .notif-item, .dh-card, .cd-col-item{ color:var(--text); }
+
+/* ============================================================
+   REVISI 16 — SELECT ALL COLUMNS (data cleaning)
+   ============================================================ */
+.cd-selectall{
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    background:var(--card2); border:1px solid var(--border); border-radius:11px;
+    padding:11px 14px; margin:0 0 12px;
+}
+.cd-selectall-main{
+    display:flex; align-items:center; gap:9px; cursor:pointer; user-select:none;
+    font-size:13.5px; font-weight:700; color:var(--text);
+}
+.cd-selectall-main input{ width:17px; height:17px; cursor:pointer; accent-color:var(--primary); }
+.cd-selectall-main i{ color:var(--primary); margin-right:2px; }
+.cd-selected-count{ font-size:12.5px; color:var(--text-secondary); font-weight:600; }
+.cd-selected-count b{ color:var(--primary); font-weight:800; font-size:13.5px; }

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Auto EDA Insight</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/darkmode.css') }}">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!-- PERBAIKAN 13 — EmailJS untuk welcome email -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        .auth-lang-switcher{position:fixed;top:18px;right:22px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:30px;padding:6px 12px;z-index:9999;}
+        .auth-lang-switcher .lang-globe{color:#94a3b8;font-size:14px;}
+        .auth-lang-switcher .lang-btn{background:none;border:none;color:#94a3b8;font-size:13px;font-weight:600;cursor:pointer;padding:2px 6px;border-radius:20px;transition:.2s;}
+        .auth-lang-switcher .lang-btn.active{background:rgba(99,102,241,.3);color:#c7d2fe;}
+        .alert{padding:12px 14px;border-radius:10px;margin-bottom:18px;font-size:13px;display:flex;align-items:center;gap:9px;}
+        .alert-error{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5;}
+        .alert-success{background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.4);color:#86efac;}
+        /* show/hide password */
+        .input-box{position:relative;}
+        .pw-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748b;cursor:pointer;font-size:15px;padding:4px;transition:.2s;}
+        .pw-toggle:hover{color:#94a3b8;}
+        .input-box input[type=password],.input-box input[type=text]{padding-right:42px;}
+        /* PERBAIKAN 16 — Password Strength Indicator */
+        .pw-strength{margin-top:8px;}
+        .pw-strength-bar{height:5px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:5px;}
+        .pw-strength-fill{height:100%;width:0%;border-radius:4px;transition:width .3s,background .3s;}
+        .pw-strength-label{font-size:11px;color:#64748b;font-weight:600;}
+        .pw-s-weak .pw-strength-fill{width:33%;background:#ef4444;}
+        .pw-s-weak .pw-strength-label{color:#f87171;}
+        .pw-s-medium .pw-strength-fill{width:66%;background:#f59e0b;}
+        .pw-s-medium .pw-strength-label{color:#fbbf24;}
+        .pw-s-strong .pw-strength-fill{width:100%;background:#22c55e;}
+        .pw-s-strong .pw-strength-label{color:#4ade80;}
+        /* gmail hint */
+        .gmail-hint{font-size:11px;color:#64748b;margin-top:5px;display:flex;align-items:center;gap:5px;}
+        .gmail-hint.valid{color:#4ade80;}
+        .gmail-hint.invalid{color:#f87171;}
+    </style>
+</head>
+<body class="auth-page">
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+<!-- PERBAIKAN 10 — Language Switcher pada halaman Register -->
+<div class="auth-lang-switcher" id="authLangSwitch">
+    <span class="lang-globe"><i class="fa-solid fa-globe"></i></span>
+    <button class="lang-btn" data-lang="id" onclick="authSetLang('id')">ID</button>
+    <button class="lang-btn" data-lang="en" onclick="authSetLang('en')">EN</button>
+</div>
+
+<div class="login-container">
+    <div class="login-header">
+        <div class="auth-badge"><i class="fa-solid fa-user-plus"></i></div>
+        <h1 data-i18n-auth="regTitle">Buat Akun</h1>
+        <p data-i18n-auth="regSubtitle">Bergabung dengan Auto EDA Insight</p>
+    </div>
+
+    {% if error %}<div class="alert alert-error"><i class="fa-solid fa-circle-exclamation"></i> {{ error }}</div>{% endif %}
+
+    <div id="reg-client-error" class="alert alert-error" style="display:none;"></div>
+
+    <form id="regForm" action="/register" method="POST" onsubmit="return validateRegForm(event)">
+        <!-- PERBAIKAN 12 — Urutan: Nama, Email, Password, Konfirmasi Password -->
+        <div class="form-group">
+            <label data-i18n-auth="labelFullName">Nama Lengkap</label>
+            <div class="input-box">
+                <i class="fa-solid fa-user"></i>
+                <input type="text" name="full_name" id="reg_name" data-i18n-ph-auth="phFullName" placeholder="Masukkan Nama Lengkap" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <!-- PERBAIKAN 11 — Email wajib @gmail.com -->
+            <label data-i18n-auth="labelEmail">Email Gmail</label>
+            <div class="input-box">
+                <i class="fa-solid fa-envelope"></i>
+                <input type="email" name="email" id="reg_email" data-i18n-ph-auth="phEmailGmail" placeholder="nama@gmail.com" required oninput="checkGmail(this)">
+            </div>
+            <div class="gmail-hint" id="gmailHint"><i class="fa-solid fa-circle-info"></i> <span data-i18n-auth="gmailHint">Gunakan alamat Gmail (@gmail.com)</span></div>
+        </div>
+        <div class="form-group">
+            <label data-i18n-auth="labelPassword">Password</label>
+            <div class="input-box">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" name="password" id="reg_pw" data-i18n-ph-auth="phPwMin" placeholder="Minimal 8 karakter" minlength="8" required oninput="checkStrength(this)">
+                <button type="button" class="pw-toggle" onclick="togglePw('reg_pw', this)" title="Tampilkan/Sembunyikan">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
+            <!-- PERBAIKAN 16 — Password Strength Indicator -->
+            <div class="pw-strength" id="pwStrengthWrap" style="display:none;">
+                <div class="pw-strength-bar"><div class="pw-strength-fill" id="pwStrengthFill"></div></div>
+                <div class="pw-strength-label" id="pwStrengthLabel"></div>
+            </div>
+        </div>
+        <div class="form-group">
+            <!-- PERBAIKAN 12 — Konfirmasi Password -->
+            <label data-i18n-auth="labelConfirmPw">Konfirmasi Password</label>
+            <div class="input-box">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" id="reg_pw2" name="confirm_password" data-i18n-ph-auth="phConfirmPw" placeholder="Ulangi password" required oninput="checkMatch()">
+                <button type="button" class="pw-toggle" onclick="togglePw('reg_pw2', this)" title="Tampilkan/Sembunyikan">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
+            <div id="pwMatchHint" style="font-size:11px;margin-top:5px;display:none;"></div>
+        </div>
+        <button type="submit" class="login-btn">
+            <i class="fa-solid fa-user-plus"></i> <span data-i18n-auth="registerBtn">Daftar</span>
+        </button>
+    </form>
+
+    <div class="bottom-links">
+        <a href="/login" data-i18n-auth="haveAccount">Sudah punya akun? Login</a>
+    </div>
+    <div class="back-home">
+        <a href="/" data-i18n-auth="backHome">← Kembali ke Landing Page</a>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+<script>
+/* ============================================================
+   PERBAIKAN 10, 11, 12, 13, 15, 16 — Register Page Enhancements
+   ============================================================ */
+
+/* EmailJS init — PERBAIKAN 13 (v4: harus pakai objek {publicKey}) */
+try {
+    if (window.emailjs && typeof emailjs.init === 'function') {
+        emailjs.init({ publicKey: 'qRueQXBwTwV9bOv42' });
+    }
+} catch(e) { console.warn('[EmailJS] init failed:', e); }
+
+var AUTH_DICT = {
+    regTitle:       {id:'Buat Akun', en:'Create Account'},
+    regSubtitle:    {id:'Bergabung dengan Auto EDA Insight', en:'Join Auto EDA Insight'},
+    labelFullName:  {id:'Nama Lengkap', en:'Full Name'},
+    labelEmail:     {id:'Email Gmail', en:'Gmail Email'},
+    labelPassword:  {id:'Password', en:'Password'},
+    labelConfirmPw: {id:'Konfirmasi Password', en:'Confirm Password'},
+    phFullName:     {id:'Masukkan Nama Lengkap', en:'Enter your full name'},
+    phEmailGmail:   {id:'nama@gmail.com', en:'yourname@gmail.com'},
+    phPwMin:        {id:'Minimal 8 karakter', en:'Minimum 8 characters'},
+    phConfirmPw:    {id:'Ulangi password', en:'Repeat password'},
+    registerBtn:    {id:'Daftar', en:'Register'},
+    haveAccount:    {id:'Sudah punya akun? Login', en:'Already have an account? Login'},
+    backHome:       {id:'← Kembali ke Landing Page', en:'← Back to Landing Page'},
+    gmailHint:      {id:'Gunakan alamat Gmail (@gmail.com)', en:'Use a Gmail address (@gmail.com)'},
+    gmailInvalid:   {id:'Email harus berakhiran @gmail.com', en:'Email must end with @gmail.com'},
+    gmailValid:     {id:'Email Gmail valid ✓', en:'Valid Gmail ✓'},
+    pwWeak:         {id:'Lemah', en:'Weak'},
+    pwMedium:       {id:'Sedang', en:'Medium'},
+    pwStrong:       {id:'Kuat', en:'Strong'},
+    pwNoMatch:      {id:'Password tidak cocok', en:'Passwords do not match'},
+    pwMatch:        {id:'Password cocok ✓', en:'Passwords match ✓'},
+    errGmail:       {id:'Email harus menggunakan @gmail.com', en:'Email must use @gmail.com'},
+    errPwMatch:     {id:'Password dan Konfirmasi Password tidak sama', en:'Password and Confirm Password do not match'},
+    errPwLen:       {id:'Password minimal 8 karakter', en:'Password must be at least 8 characters'}
+};
+
+function authGetLang() {
+    try { return localStorage.getItem('lang') === 'en' ? 'en' : 'id'; } catch(e) { return 'id'; }
+}
+function t(key) {
+    var lang = authGetLang();
+    return (AUTH_DICT[key] && AUTH_DICT[key][lang]) ? AUTH_DICT[key][lang] : key;
+}
+function authApplyLang() {
+    var lang = authGetLang();
+    document.querySelectorAll('[data-i18n-auth]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n-auth');
+        if (AUTH_DICT[key] && AUTH_DICT[key][lang]) el.textContent = AUTH_DICT[key][lang];
+    });
+    document.querySelectorAll('[data-i18n-ph-auth]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n-ph-auth');
+        if (AUTH_DICT[key] && AUTH_DICT[key][lang]) el.placeholder = AUTH_DICT[key][lang];
+    });
+    document.querySelectorAll('#authLangSwitch .lang-btn').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+    });
+    try { document.documentElement.setAttribute('lang', lang); } catch(e) {}
+}
+function authSetLang(lang) {
+    try { localStorage.setItem('lang', lang); } catch(e) {}
+    authApplyLang();
+    if (window.AppLang && typeof window.AppLang.set === 'function') {
+        try { window.AppLang.set(lang); } catch(e) {}
+    }
+}
+
+/* PERBAIKAN 15 — toggle password visibility */
+function togglePw(inputId, btn) {
+    var inp = document.getElementById(inputId);
+    if (!inp) return;
+    var isText = inp.type === 'text';
+    inp.type = isText ? 'password' : 'text';
+    var icon = btn.querySelector('i');
+    if (icon) icon.className = isText ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+}
+window.togglePw = togglePw;
+
+/* PERBAIKAN 11 — Gmail validation */
+function checkGmail(inp) {
+    var hint = document.getElementById('gmailHint');
+    var val = (inp.value || '').toLowerCase().trim();
+    if (!val) { hint.className = 'gmail-hint'; hint.querySelector('span').textContent = t('gmailHint'); return; }
+    if (val.endsWith('@gmail.com')) {
+        hint.className = 'gmail-hint valid';
+        hint.querySelector('span').textContent = t('gmailValid');
+    } else {
+        hint.className = 'gmail-hint invalid';
+        hint.querySelector('span').textContent = t('gmailInvalid');
+    }
+}
+
+/* PERBAIKAN 16 — Password Strength */
+function checkStrength(inp) {
+    var val = inp.value || '';
+    var wrap = document.getElementById('pwStrengthWrap');
+    var fill = document.getElementById('pwStrengthFill');
+    var label = document.getElementById('pwStrengthLabel');
+    if (!val) { if(wrap) wrap.style.display = 'none'; return; }
+    if(wrap) wrap.style.display = 'block';
+    var score = 0;
+    if (val.length >= 8) score++;
+    if (val.length >= 12) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[0-9]/.test(val)) score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
+    var cls = score <= 2 ? 'pw-s-weak' : score <= 3 ? 'pw-s-medium' : 'pw-s-strong';
+    wrap.className = 'pw-strength ' + cls;
+    label.textContent = score <= 2 ? t('pwWeak') : score <= 3 ? t('pwMedium') : t('pwStrong');
+    checkMatch();
+}
+
+/* PERBAIKAN 12 — Password match check */
+function checkMatch() {
+    var pw = document.getElementById('reg_pw');
+    var pw2 = document.getElementById('reg_pw2');
+    var hint = document.getElementById('pwMatchHint');
+    if (!pw2 || !pw2.value) { if(hint) hint.style.display = 'none'; return; }
+    if(hint) hint.style.display = 'block';
+    if (pw.value === pw2.value) {
+        hint.style.color = '#4ade80';
+        hint.textContent = t('pwMatch');
+    } else {
+        hint.style.color = '#f87171';
+        hint.textContent = t('pwNoMatch');
+    }
+}
+
+/* Form validation + submit via fetch agar email hanya dikirim jika server OK */
+function validateRegForm(e) {
+    e.preventDefault(); // selalu cegah submit biasa, kita handle via fetch
+
+    var errDiv = document.getElementById('reg-client-error');
+    var email  = (document.getElementById('reg_email').value  || '').toLowerCase().trim();
+    var name   = (document.getElementById('reg_name').value   || '').trim();
+    var pw     = document.getElementById('reg_pw').value;
+    var pw2    = document.getElementById('reg_pw2').value;
+    errDiv.style.display = 'none';
+
+    function showErr(msg) {
+        errDiv.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + msg;
+        errDiv.style.display = 'flex';
+    }
+
+    /* Client-side validasi */
+    if (!email.endsWith('@gmail.com')) { showErr(t('errGmail')); return; }
+    if (pw.length < 8)                 { showErr(t('errPwLen')); return; }
+    if (pw !== pw2)                    { showErr(t('errPwMatch')); return; }
+
+    /* Submit ke server via fetch — kirim email HANYA jika server sukses */
+    var form    = document.getElementById('regForm');
+    var btn     = form.querySelector('button[type="submit"]');
+    var origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+    var fd = new FormData(form);
+    fetch('/register', {
+        method: 'POST',
+        body: fd,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.ok) {
+            /* Registrasi sukses → kirim welcome email baru sekarang */
+            sendWelcomeEmail(name, email);
+            /* Redirect ke login dengan pesan sukses */
+            window.location.href = '/login?registered=1';
+        } else {
+            showErr(data.message || t('errGmail'));
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    })
+    .catch(function(err) {
+        /* Fallback: jika server tidak bisa JSON (e.g. redirect HTML), submit normal */
+        form.submit();
+    });
+}
+
+/* PERBAIKAN 13 — Welcome Email via EmailJS */
+function sendWelcomeEmail(name, email) {
+    try {
+        if (!window.emailjs || typeof emailjs.send !== 'function') {
+            console.warn('[EmailJS] SDK belum siap.');
+            return;
+        }
+        var lang = authGetLang();
+        var msg = lang === 'en'
+            ? 'Hello ' + name + ',\n\nYour registration was successful! Your account is ready to use.\n\nMain features:\n• Auto EDA: Upload dataset, statistics, visualizations, insights\n• Data Cleaning: Remove duplicates, fill missing values, remove outliers\n• Export: PDF report, CSV, Excel, JSON\n\nLogin at: /login\n\nBest regards,\nAuto EDA Insight Team'
+            : 'Halo ' + name + ',\n\nRegistrasi Anda berhasil! Akun siap digunakan.\n\nFitur utama:\n• Auto EDA: Upload dataset, statistik, visualisasi, insight\n• Data Cleaning: Hapus duplikat, isi missing value, hapus outlier\n• Export: Laporan PDF, CSV, Excel, JSON\n\nLogin di: /login\n\nSalam,\nTim Auto EDA Insight';
+
+        emailjs.send('service_uqle1ir', 'template_2saz5fo', {
+            to_email:  email,   /* WAJIB: tujuan pengiriman */
+            to_name:   name,
+            from_name: 'Auto EDA Insight',
+            message:   msg
+        })
+        .then(function(res) {
+            console.info('[EmailJS] Welcome email terkirim:', res.status, res.text);
+        })
+        .catch(function(err) {
+            console.warn('[EmailJS] Gagal kirim email:', JSON.stringify(err));
+        });
+    } catch(e) {
+        console.warn('[EmailJS] Exception:', e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', authApplyLang);
+</script>
+</body>
+</html>

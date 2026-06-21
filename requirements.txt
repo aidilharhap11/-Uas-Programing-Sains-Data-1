@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------------
+# Auto EDA Insight Dashboard — Python dependencies
+# ---------------------------------------------------------------------------
+
+# Web framework
+Flask>=3.0
+Werkzeug>=3.0
+
+# Data handling
+pandas>=2.0
+numpy
+scipy
+
+# Machine learning (PCA + KMeans used in the visualization service)
+scikit-learn
+
+# Visualization
+matplotlib
+seaborn
+plotly
+
+# Excel / spreadsheet I/O
+openpyxl
+xlrd
+
+# PDF report generation
+reportlab>=4.0
+Pillow

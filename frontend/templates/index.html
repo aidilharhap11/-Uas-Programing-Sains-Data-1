@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto EDA Insight</title>
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/index.css') }}">
+    <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/darkmode.css') }}">
+</head>
+
+<body>
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+    <!-- PERBAIKAN 6 — Language switcher (sinkron dengan dashboard via localStorage 'lang') -->
+    <div class="landing-lang-switch" title="Language / Bahasa">
+        <span class="lang-globe"><i class="fa-solid fa-globe"></i></span>
+        <button type="button" class="lang-btn" data-lang="id" onclick="setLanguage('id')">ID</button>
+        <button type="button" class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button>
+    </div>
+
+    <div class="bg-circle circle1"></div>
+    <div class="bg-circle circle2"></div>
+    <div class="bg-circle circle3"></div>
+
+    <div class="landing">
+
+        <!-- 1. LOGO KAMPUS (card putih, sama seperti dashboard) -->
+        <div class="logo-card">
+            <img src="{{ url_for('static', filename='images/Logo_ITSB.png') }}"
+                alt="Logo Kampus">
+        </div>
+
+        <!-- 2. JUDUL PROYEK -->
+        <div class="badge">
+            <i class="fa-solid fa-graduation-cap"></i>
+            Data Science Programming
+        </div>
+
+        <h1>Auto EDA Dashboard</h1>
+
+        <!-- 3. DESKRIPSI SINGKAT PROYEK -->
+        <p class="subtitle" data-i18n="subtitle">
+            Platform analisis data otomatis untuk upload dataset,
+            data cleaning, statistik deskriptif, visualisasi interaktif,
+            insight otomatis, dan export report menggunakan Python,
+            Flask, Pandas, dan Plotly.
+        </p>
+
+        <!-- PERBAIKAN 9 — Auto Scroll langsung ke area Enter Dashboard (bottom) -->
+        <a href="#section-enter" class="scroll-indicator" onclick="scrollToEnter(event)" aria-label="Scroll untuk melihat informasi lebih lanjut">
+            <span class="scroll-text" data-i18n="scroll">Scroll untuk melihat informasi lebih lanjut</span>
+            <span class="scroll-arrow"><i class="fa-solid fa-chevron-down"></i></span>
+        </a>
+
+        <!-- ===== KELOMPOK KAMI ===== -->
+        <!-- EDIT DI SINI: ganti nama kelompok, mata kuliah, dosen, dan anggota -->
+        <div class="section-title" id="section-kelompok">
+            <i class="fa-solid fa-people-group"></i> <span data-i18n="teamSection">Kelompok Kami</span>
+        </div>
+
+        <div class="group-card">
+
+            <!-- 4. FOTO KELOMPOK BESAR -->
+            <div class="group-photo">
+                <img src="{{ url_for('static', filename='images/kelompok.jpg') }}" alt="Foto Kelompok"
+                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                <div class="group-photo-fallback" style="display:none;">
+                    <i class="fa-solid fa-people-group"></i>
+                    <span>Foto Kelompok</span>
+                    <small>Letakkan file di <code>static/images/kelompok.jpg</code></small>
+                </div>
+            </div>
+
+            <!-- 5. INFORMASI KELOMPOK -->
+            <div class="group-meta">
+                <h2 class="group-name">Kelompok 5</h2>
+                <div class="group-info">
+                    <div><i class="fa-solid fa-people-group"></i><span class="gi-label" data-i18n="groupName">Nama Kelompok</span><strong>Kelompok 5</strong></div>
+                    <div><i class="fa-solid fa-book"></i><span class="gi-label" data-i18n="course">Mata Kuliah</span><strong>Data Science Programming</strong></div>
+                    <div><i class="fa-solid fa-chalkboard-user"></i><span class="gi-label" data-i18n="lecturer">Dosen Pengampu</span><strong>Mr. Bakti Siregar, M.Sc.</strong></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 6. ANGGOTA KELOMPOK -->
+        <div class="section-title">
+            <i class="fa-solid fa-users"></i> <span data-i18n="membersSection">Anggota Kelompok</span>
+        </div>
+
+        <div class="members-grid">
+            <div class="member-card">
+                <img src="{{ url_for('static', filename='images/rizki.jpeg') }}" alt="Ahmad Rizki Mubarak">
+                <h4>Ahmad Rizki Mubarak</h4><p>52250036</p>
+                <div class="member-socials">
+                    <a class="social-link linkedin" href="https://www.linkedin.com/in/mubarak-050807arm/" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn Ahmad Rizki Mubarak"><i class="fa-brands fa-linkedin-in"></i><span>LinkedIn</span></a>
+                    <a class="social-link github" href="https://github.com/TouyaIky/" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub Ahmad Rizki Mubarak"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+                </div>
+            </div>
+            <div class="member-card">
+                <img src="{{ url_for('static', filename='images/fitrah.jpeg') }}" alt="M. Fitrah Aidil Harahap">
+                <h4>M. Fitrah Aidil Harahap</h4><p>52250031</p>
+                <div class="member-socials">
+                    <a class="social-link linkedin" href="https://www.linkedin.com/in/muhammad-fitrah-aidil-harahap-b7950438a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn M. Fitrah Aidil Harahap"><i class="fa-brands fa-linkedin-in"></i><span>LinkedIn</span></a>
+                    <a class="social-link github" href="https://github.com/aidilharhap11/" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub M. Fitrah Aidil Harahap"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+                </div>
+            </div>
+            <div class="member-card">
+                <img src="{{ url_for('static', filename='images/risky.jpeg') }}" alt="Risky Nurhidayah">
+                <h4>Risky Nurhidayah</h4><p>52250030</p>
+                <div class="member-socials">
+                    <a class="social-link linkedin" href="https://id.linkedin.com/in/risky-nurhidayah-94948838a" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn Risky Nurhidayah"><i class="fa-brands fa-linkedin-in"></i><span>LinkedIn</span></a>
+                    <a class="social-link github" href="https://github.com/riskynurhidayahttttt-debug" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub Risky Nurhidayah"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+                </div>
+            </div>
+            <div class="member-card">
+                <img src="{{ url_for('static', filename='images/safina.jpeg') }}" alt="Safina Zahra">
+                <h4>Safina Zahra</h4><p>52250033</p>
+                <div class="member-socials">
+                    <a class="social-link linkedin" href="https://www.linkedin.com/in/safina-zahra" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn Safina Zahra"><i class="fa-brands fa-linkedin-in"></i><span>LinkedIn</span></a>
+                    <a class="social-link github" href="https://github.com/safinazhro" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub Safina Zahra"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. TOMBOL MASUK DASHBOARD -->
+        <!-- PERBAIKAN 9 — id untuk anchor scroll auto -->
+        <div class="hero-buttons" id="section-enter">
+            <a href="/login" class="start-btn">
+                <i class="fa-solid fa-right-to-bracket"></i>
+                <span data-i18n="enterBtn">Masuk Dashboard</span>
+            </a>
+        </div>
+
+    </div>
+
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+<script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+<script>
+/* PERBAIKAN 9 — scroll langsung ke area Enter Dashboard */
+function scrollToEnter(e) {
+    e.preventDefault();
+    var target = document.getElementById('section-enter') || document.querySelector('.hero-buttons');
+    if (target) {
+        target.scrollIntoView({behavior: 'smooth', block: 'center'});
+    } else {
+        window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+    }
+}
+</script>
+</body>
+
+</html>

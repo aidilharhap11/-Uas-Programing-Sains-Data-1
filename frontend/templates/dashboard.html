@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto EDA Insight Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cleaning.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/darkmode.css') }}">
+    <!-- Font Awesome: redundant CDNs so icons always resolve (no more □ boxes) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        .clean-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+        .clean-btn{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px;border:1px solid var(--border);background:var(--card2);cursor:pointer;transition:.15s;text-align:left;color:var(--text);}
+        .clean-btn:hover{border-color:var(--primary);transform:translateY(-2px);}
+        .clean-btn i{font-size:20px;color:var(--primary);width:26px;text-align:center;}
+        .clean-btn .ct{font-weight:600;font-size:14px;color:var(--text);}
+        .clean-btn .cd{font-size:12px;color:var(--text-secondary);}
+        /* Convert Data Type controls follow the active theme too */
+        #cleaning-page .selector,#cleaning-page label{color:var(--text);}
+        #cleaning-page .selector option{color:#0f172a;}
+        .dl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;}
+        .dl-card{padding:22px;border-radius:14px;border:1px solid var(--border);background:var(--card2);text-decoration:none;color:var(--text);display:block;transition:.15s;}
+        .dl-card:hover{border-color:var(--primary);transform:translateY(-3px);}
+        .dl-card i{font-size:30px;margin-bottom:12px;}
+        .dl-card h4{font-size:15px;margin-bottom:4px;}
+        .dl-card p{font-size:12px;color:var(--text-secondary);}
+        .avatar-default-sm{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary);color:#fff;font-weight:700;font-size:16px;}
+        #toast{position:fixed;top:22px;right:22px;z-index:99999;background:var(--card);border:1px solid var(--border);padding:15px 18px;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);display:none;align-items:flex-start;gap:13px;max-width:380px;min-width:280px;font-size:14px;color:var(--text);overflow:hidden;}
+        #toast::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:14px 0 0 14px;}
+        #toast.toast-ok::before{background:linear-gradient(180deg,#34d399,#22c55e);}
+        #toast.toast-err::before{background:linear-gradient(180deg,#fb7185,#ef4444);}
+        #toast .toast-ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+        #toast.toast-ok .toast-ic{background:rgba(34,197,94,.16);color:#4ade80;}
+        #toast.toast-err .toast-ic{background:rgba(239,68,68,.16);color:#f87171;}
+        #toast .toast-msg{line-height:1.4;padding-top:2px;}
+        #toast .toast-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:left;}
+        #toast.toast-ok .toast-bar{background:linear-gradient(90deg,#34d399,#22c55e);}
+        #toast.toast-err .toast-bar{background:linear-gradient(90deg,#fb7185,#ef4444);}
+        @keyframes toastBar{from{transform:scaleX(1);}to{transform:scaleX(0);}}
+        #toast.toast-in{animation:toastIn .34s cubic-bezier(.16,1,.3,1);}
+        #toast.toast-out{animation:toastOut .28s ease forwards;}
+        @keyframes toastIn{from{opacity:0;transform:translateX(28px) scale(.96);}to{opacity:1;transform:none;}}
+        @keyframes toastOut{to{opacity:0;transform:translateX(28px) scale(.96);}}
+        /* Slim top page-load progress bar — smooths the landing after upload */
+        #pageLoadBar{position:fixed;top:0;left:0;height:3px;width:0;z-index:100000;
+            background:linear-gradient(90deg,#6366f1,#3b82f6,#06b6d4);
+            box-shadow:0 0 10px rgba(99,102,241,.8);border-radius:0 3px 3px 0;
+            opacity:0;transition:width .25s ease, opacity .35s ease;}
+        #pageLoadBar.run{opacity:1;}
+        .selector{background:var(--card2);color:var(--text);border:1px solid var(--border);padding:10px 14px;border-radius:10px;font-size:14px;}
+
+        
+
+        /* ---- Search dropdown ---- */
+        .search-box{position:relative;}
+        .search-results{position:absolute;top:48px;left:0;width:380px;max-width:80vw;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);overflow:hidden;display:none;z-index:300;max-height:60vh;overflow-y:auto;}
+        .search-results.show{display:block;}
+        .search-group-label{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text-secondary);padding:12px 16px 6px;}
+        .search-item{display:flex;align-items:center;gap:12px;padding:11px 16px;cursor:pointer;font-size:13px;color:var(--text);transition:.15s;border:none;background:none;width:100%;text-align:left;}
+        .search-item:hover,.search-item.active{background:rgba(59,130,246,.12);}
+        .search-item i{width:18px;text-align:center;color:var(--primary);}
+        .search-item small{color:var(--text-secondary);font-size:11px;margin-left:auto;}
+        .search-empty{padding:18px 16px;color:var(--text-secondary);font-size:13px;text-align:center;}
+
+        /* ---- Notification dropdown ---- */
+        .notif-dropdown{position:absolute;top:52px;right:0;width:340px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.35);overflow:hidden;display:none;z-index:300;}
+        .notif-dropdown.show{display:block;}
+        .notif-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);font-weight:700;font-size:14px;}
+        .notif-head button{background:none;border:none;color:var(--primary);font-size:12px;cursor:pointer;font-weight:600;}
+        .notif-list{max-height:340px;overflow-y:auto;}
+        .notif-item{display:flex;gap:12px;padding:13px 16px;border-bottom:1px solid var(--border);transition:.15s;}
+        .notif-item:last-child{border-bottom:none;}
+        .notif-item:hover{background:rgba(59,130,246,.07);}
+        .notif-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+        .notif-ic.green{background:rgba(34,197,94,.15);color:#4ade80;}
+        .notif-ic.blue{background:rgba(59,130,246,.15);color:#60a5fa;}
+        .notif-ic.purple{background:rgba(139,92,246,.15);color:#a78bfa;}
+        .notif-ic.yellow{background:rgba(245,158,11,.15);color:#fbbf24;}
+        .notif-body h5{font-size:13px;font-weight:600;margin-bottom:2px;}
+        .notif-body p{font-size:12px;color:var(--text-secondary);}
+        .notif-empty{padding:30px 16px;text-align:center;color:var(--text-secondary);font-size:13px;}
+
+        /* ---- Quality score + quick actions ---- */
+        .quality-wrap{display:flex;align-items:center;gap:26px;flex-wrap:wrap;}
+        .quality-ring{--p:0;width:130px;height:130px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--ring) calc(var(--p)*1%),var(--card2) 0);}
+        .quality-ring .inner{width:104px;height:104px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+        .quality-ring .score{font-size:30px;font-weight:800;line-height:1;}
+        .quality-ring .lbl{font-size:11px;color:var(--text-secondary);}
+        .quality-meta{flex:1;min-width:220px;}
+        .quality-meta .qrow{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--border);}
+        .quality-meta .qrow:last-child{border-bottom:none;}
+        .quality-meta .qrow span:last-child{font-weight:700;}
+        .miss-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+        .miss-row .mname{width:150px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .miss-bar{flex:1;height:10px;border-radius:6px;background:var(--card2);overflow:hidden;}
+        .miss-bar span{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#ef4444);border-radius:6px;}
+        .miss-row .mval{width:64px;text-align:right;font-size:12px;color:var(--text-secondary);}
+        .qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;}
+        .qa-btn{display:flex;align-items:center;gap:14px;padding:18px;border-radius:14px;border:1px solid var(--border);background:var(--card2);cursor:pointer;transition:.15s;text-align:left;color:var(--text);text-decoration:none;}
+        .qa-btn:hover{border-color:var(--primary);transform:translateY(-3px);}
+        .qa-btn .qa-ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:17px;background:rgba(59,130,246,.15);color:#60a5fa;}
+        .qa-btn h4{font-size:14px;font-weight:600;}
+        .qa-btn p{font-size:12px;color:var(--text-secondary);}
+
+        /* ---- In-page tabs (Preview / Cleaning) ---- */
+        .page-tabs{display:flex;gap:6px;margin-bottom:22px;background:var(--card);border:1px solid var(--border);padding:6px;border-radius:12px;width:fit-content;}
+        .page-tab{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text-secondary);transition:.15s;border:none;background:none;}
+        .page-tab:hover{color:var(--text);}
+        .page-tab.active{background:var(--primary);color:#fff;}
+
+        /* ---- Numerical / categorical table alignment ---- */
+        #numerical-table td:not(:first-child),#categorical-table td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}
+        #numerical-table th:not(:first-child),#categorical-table th:not(:first-child){text-align:right;}
+        #numerical-table td:first-child,#categorical-table td:first-child{position:relative;}
+        table.dataTable{width:100%!important;border-collapse:collapse;}
+        table.dataTable thead th{text-align:right;}
+        table.dataTable thead th:first-child{text-align:left;}
+        .dataTables_wrapper{overflow-x:auto;}
+        .dataTables_wrapper .dataTables_filter input,.dataTables_wrapper .dataTables_length select{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;}
+        .dataTables_wrapper .dataTables_info,.dataTables_wrapper .dataTables_paginate,.dataTables_wrapper .dataTables_filter,.dataTables_wrapper .dataTables_length{color:var(--text-secondary);font-size:12px;margin-bottom:10px;}
+        .dataTables_wrapper .dataTables_paginate .paginate_button{color:var(--text)!important;}
+
+        /* ---- Automatic Insights panel ---- */
+        .auto-insight-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+        .auto-insight{display:flex;gap:12px;align-items:flex-start;padding:13px 15px;border-radius:11px;background:var(--card2);border:1px solid var(--border);border-left:3px solid var(--primary);font-size:13px;line-height:1.45;}
+        .auto-insight i{color:var(--primary);margin-top:2px;min-width:16px;}
+        .auto-insight.ts{border-left-color:#8b5cf6;} .auto-insight.ts i{color:#a78bfa;}
+
+        /* ---- Visualization mode tabs ---- */
+        .viz-mode-tabs{display:flex;gap:6px;margin-bottom:22px;background:var(--card);border:1px solid var(--border);padding:6px;border-radius:12px;width:fit-content;flex-wrap:wrap;}
+        .viz-mode-tab{display:flex;align-items:center;gap:8px;padding:11px 20px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text-secondary);transition:.15s;border:none;background:none;}
+        .viz-mode-tab:hover{color:var(--text);}
+        .viz-mode-tab.active{background:var(--primary);color:#fff;}
+        .ov-small-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+        .ov-mini{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px 6px;}
+        .ov-mini .ovt{font-size:12px;font-weight:700;margin-bottom:4px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .ov-mini .ovt small{color:var(--text-secondary);font-weight:500;margin-left:6px;}
+        .ov-chart{min-height:200px;}
+
+        /* ---- Full-dataset modal (overlay — stays on dashboard) ---- */
+        /* REVISI 42 — Modal harus berada di layer TERTINGGI, di atas Topbar (9999),
+           Sidebar (100), Dropdown & Notification. Overlay menutupi seluruh layar
+           termasuk Topbar sehingga modal tidak pernah tertimpa. */
+        .modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.72);backdrop-filter:blur(3px);z-index:100050;display:none;align-items:center;justify-content:center;padding:24px;}
+        .modal-overlay.show{display:flex;}
+        .modal-box{background:var(--card);border:1px solid var(--border);border-radius:16px;width:min(1280px,96vw);height:min(860px,92vh);display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden;animation:modalIn .18s ease;}
+        @keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.99);}to{opacity:1;transform:none;}}
+        .modal-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        .modal-head h3{font-size:16px;display:flex;align-items:center;gap:10px;}
+        .modal-head h3 i{color:var(--primary);}
+        .modal-head .mh-sub{font-size:12px;color:var(--text-secondary);font-weight:500;margin-left:6px;}
+        .modal-close{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);cursor:pointer;font-size:16px;transition:.15s;}
+        .modal-close:hover{background:var(--danger);color:#fff;border-color:var(--danger);}
+        .modal-body{flex:1;overflow:auto;padding:18px 22px;}
+        .modal-foot{padding:12px 22px;border-top:1px solid var(--border);font-size:12px;color:var(--text-secondary);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+        #full-dataset-table{width:100%!important;font-size:13px;}
+        #full-dataset-table thead th{position:sticky;top:0;background:var(--card);z-index:2;white-space:nowrap;}
+        .dt-buttons{display:inline-flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+        .dt-button{background:var(--card2)!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:9px!important;padding:8px 14px!important;font-size:12px!important;font-weight:600!important;cursor:pointer;transition:.15s;}
+        .dt-button:hover{border-color:var(--primary)!important;color:var(--primary)!important;}
+        .modal-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:100%;color:var(--text-secondary);}
+        .modal-loading i{font-size:34px;color:var(--primary);}
+        /* ---- Dashboard Visualization Thumbnail Gallery ---- */
+        .dash-thumb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+        @media(max-width:900px){.dash-thumb-grid{grid-template-columns:repeat(2,1fr);}}
+        @media(max-width:560px){.dash-thumb-grid{grid-template-columns:1fr;}}
+        .dash-thumb-card{position:relative;border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card2);transition:border-color .2s,transform .15s,box-shadow .2s;}
+        .dash-thumb-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:0 8px 28px rgba(0,0,0,.22);}
+        .dash-thumb-inner{pointer-events:none;height:180px;overflow:hidden;position:relative;}
+        .dash-thumb-plot{width:100%;height:100%;}
+        .dash-thumb-label{display:flex;align-items:center;gap:7px;padding:8px 12px;font-size:12px;font-weight:700;color:var(--text);border-top:1px solid var(--border);}
+        .dash-thumb-label i{color:var(--primary);font-size:11px;}
+        .dash-thumb-expand{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;background:rgba(15,23,42,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;opacity:0;transition:opacity .15s;}
+        .dash-thumb-card:hover .dash-thumb-expand{opacity:1;}
+
+    </style>
+</head>
+<body>
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+<div id="pageLoadBar"></div>
+<script>
+/* Drive the slim top progress bar: animate up to ~85% while assets/charts load,
+   then snap to 100% and fade out. Pure vanilla so it runs before the bundles. */
+(function(){
+    var bar = document.getElementById('pageLoadBar');
+    if (!bar) return;
+    var p = 0, fin = false;
+    requestAnimationFrame(function(){ bar.classList.add('run'); });
+    function step(){
+        if (fin) return;
+        if (p < 85){ p += (85 - p) * 0.06 + 0.4; bar.style.width = p + '%'; }
+        requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    window.finishPageLoad = function(){
+        if (fin) return; fin = true;
+        bar.style.width = '100%';
+        setTimeout(function(){ bar.style.opacity = '0'; }, 200);
+        setTimeout(function(){ bar.style.width = '0'; }, 650);
+    };
+    // Safety: always finish once everything has loaded.
+    window.addEventListener('load', function(){ setTimeout(window.finishPageLoad, 400); });
+})();
+</script>
+<div id="toast"></div>
+
+<div class="dashboard-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-badge">
+                <img src="{{ url_for('static', filename='images/Logo_ITSB.png') }}" alt="Logo">
+            </div>
+            <div class="logo-text"><h2>Auto EDA</h2><span>Insight Dashboard</span></div>
+        </div>
+
+        <ul class="menu">
+            <li class="menu-section-label" data-i18n="nav.main">MAIN</li>
+            <li data-page="dashboard-page" onclick="showPage('dashboard-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-chart-line menu-icon"></i><span class="menu-label" data-i18n="nav.dashboard">Dashboard</span></div>
+            </li>
+            <li onclick="openUploadModal()">
+                <div class="menu-left"><i class="fa-solid fa-upload menu-icon"></i><span class="menu-label" data-i18n="nav.upload">Upload Data</span></div>
+            </li>
+
+            <li class="dropdown-btn">
+                <div class="menu-left"><i class="fa-solid fa-table menu-icon"></i><span class="menu-label" data-i18n="nav.dataPreview">Data Preview</span></div>
+                <i class="fa-solid fa-chevron-down chevron"></i>
+            </li>
+            <ul class="submenu">
+                <li data-page="preview-page" onclick="showPage('preview-page', this)"><i class="fa-solid fa-eye" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.previewData">Preview Data</span></li>
+                <li data-page="cleaning-page" onclick="showPage('cleaning-page', this)"><i class="fa-solid fa-broom" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.cleaning">Data Cleaning</span></li>
+            </ul>
+
+            <li class="menu-section-label" data-i18n="nav.statistics">STATISTICS</li>
+            <li class="dropdown-btn">
+                <div class="menu-left"><i class="fa-solid fa-calculator menu-icon"></i><span class="menu-label" data-i18n="nav.descriptive">Descriptive Stats</span></div>
+                <i class="fa-solid fa-chevron-down chevron"></i>
+            </li>
+            <ul class="submenu">
+                <li data-page="numerical-page" onclick="showPage('numerical-page', this)"><i class="fa-solid fa-hashtag" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.numerical">Numerical Statistics</span></li>
+                <li data-page="categorical-page" onclick="showPage('categorical-page', this)"><i class="fa-solid fa-tags" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.categorical">Categorical Statistics</span></li>
+            </ul>
+
+            <li class="menu-section-label" data-i18n="nav.visualizations">VISUALIZATIONS</li>
+            <li class="dropdown-btn">
+                <div class="menu-left"><i class="fa-solid fa-chart-column menu-icon"></i><span class="menu-label" data-i18n="nav.visualizations">Visualizations</span></div>
+                <i class="fa-solid fa-chevron-down chevron"></i>
+            </li>
+            <ul class="submenu">
+                <li data-page="overview-viz-page" onclick="showPage('overview-viz-page', this)"><i class="fa-solid fa-layer-group" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.overview">Overview (Auto)</span></li>
+                <li data-page="univariate-page" onclick="showPage('univariate-page', this)"><i class="fa-solid fa-chart-simple" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.univariate">Univariate</span></li>
+                <li data-page="bivariate-page" onclick="showPage('bivariate-page', this)"><i class="fa-solid fa-circle-dot" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.bivariate">Bivariate</span></li>
+                <li data-page="multivariate-page" onclick="showPage('multivariate-page', this)"><i class="fa-solid fa-chart-area" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.multivariate">Multivariate</span></li>
+                <li data-page="timeseries-page" onclick="showPage('timeseries-page', this)"><i class="fa-solid fa-wave-square" style="font-size:11px;width:14px;"></i> <span data-i18n="nav.timeseries">Time Series</span></li>
+            </ul>
+
+            <li class="menu-section-label" data-i18n="nav.insights">INSIGHTS</li>
+            <li data-page="interpretation-page" onclick="showPage('interpretation-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-lightbulb menu-icon"></i><span class="menu-label" data-i18n="nav.interpretation">Interpretation</span></div>
+            </li>
+
+            <li class="menu-section-label" data-i18n="nav.output">OUTPUT</li>
+            <li data-page="history-page" onclick="showPage('history-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-clock-rotate-left menu-icon"></i><span class="menu-label" data-i18n="nav.history">Dataset History</span></div>
+            </li>
+            <li data-page="reports-page" onclick="showPage('reports-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-file-pdf menu-icon"></i><span class="menu-label" data-i18n="nav.reports">Reports</span></div>
+            </li>
+            <li data-page="download-page" onclick="showPage('download-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-download menu-icon"></i><span class="menu-label" data-i18n="nav.download">Download</span></div>
+            </li>
+            <li data-page="settings-page" onclick="showPage('settings-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-gear menu-icon"></i><span class="menu-label" data-i18n="nav.settings">Settings</span></div>
+            </li>
+
+            <li class="menu-section-label">INFO</li>
+            <!-- REVISI 8 — About Us page (Project description, team, feedback) -->
+            <li data-page="about-page" onclick="showPage('about-page', this)">
+                <div class="menu-left"><i class="fa-solid fa-circle-info menu-icon"></i><span class="menu-label">About Us</span></div>
+            </li>
+            <!-- REVISI 24 — menu Profile dihapus; fitur Profile dipindahkan ke Settings -->
+        </ul>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <div class="topbar">
+            <div class="topbar-left">
+                <button id="sidebarToggle" class="sidebar-toggle" title="Collapse / expand sidebar" aria-label="Toggle sidebar"><i class="fa-solid fa-bars"></i></button>
+                <div class="breadcrumb">Auto EDA / <span id="current-page-title">Dashboard</span></div>
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="globalSearch" autocomplete="off" data-i18n-ph="topbar.search" placeholder="Search pages, statistics, columns…">
+                    <div class="search-results" id="searchResults"></div>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <!-- REVISI 22 — tombol Upload Dataset dihapus dari Topbar (akses via Sidebar) -->
+                <div class="lang-switcher" title="Language / Bahasa">
+                    <span class="lang-globe"><i class="fa-solid fa-globe"></i></span>
+                    <button class="lang-btn" data-lang="id" onclick="setLanguage('id')">ID</button>
+                    <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button>
+                </div>
+                <button id="themeToggle">🌙</button>
+                <div class="notification" id="notifBtn" title="Notifications">
+                    <i class="fa-solid fa-bell"></i><span class="badge-count" id="notifBadge">4</span>
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-head"><span><i class="fa-solid fa-bell" style="color:var(--primary);margin-right:6px;"></i> <span data-i18n="notif.title">Notifications</span></span><button onclick="clearNotifs(event)" data-i18n="notif.markAll">Mark all read</button></div>
+                        <div class="notif-list" id="notifList"></div>
+                        <div class="notif-foot"><button onclick="clearAllNotifs(event)"><i class="fa-solid fa-trash-can"></i> Clear all</button></div>
+                    </div>
+                </div>
+                <div class="profile-dropdown" id="profileDropdown">
+                    <!-- REVISI 36 — klik profile membuka dropdown menu (bukan langsung ke Settings) -->
+                    <div class="profile-header" onclick="toggleProfileMenu(event)" style="cursor:pointer;" title="Menu Profil">
+                        {% if user and user.photo %}
+                            <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.photo) }}" alt="User">
+                        {% else %}
+                            <div class="avatar-default-sm">{{ (user.full_name[0] if user and user.full_name else 'U')|upper }}</div>
+                        {% endif %}
+                        <div>
+                            <h4>{{ user.full_name if user else 'Guest' }}</h4>
+                            <span>{{ user.role if user else 'Analyst' }}</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down profile-caret"></i>
+                    </div>
+                    <div class="profile-menu">
+                        <!-- REVISI 36 — header ringkas (nama + peran) di dalam dropdown -->
+                        <div class="profile-menu-head">
+                            <div class="pm-name">{{ user.full_name if user else 'Guest' }}</div>
+                            <div class="pm-role">{{ user.role if user else 'Analyst' }}</div>
+                        </div>
+                        <a href="#" onclick="showPage('settings-page');var w=document.getElementById('profileDropdown');var m=document.querySelector('.profile-menu');if(m)m.classList.remove('show-menu');if(w)w.classList.remove('open');return false;"><i class="fa-solid fa-gear" style="margin-right:8px;"></i>Settings</a>
+                        <a href="/logout"><i class="fa-solid fa-right-from-bracket" style="margin-right:8px;"></i>Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-area">
+
+            <!-- 1. DASHBOARD (Executive Summary) -->
+            <div id="dashboard-page" class="page-content active-page">
+                <div class="page-header"><h1 data-i18n="dash.title">Auto EDA Insight Dashboard</h1><p data-i18n="dash.subtitle">Executive summary — everything important about your dataset on one page</p></div>
+
+                <div class="dataset-banner">
+                    <div>
+                        {% if dataset_info %}
+                        <h2>{{ dataset_info.filename }}</h2>
+                        <p>{{ dataset_info.rows }} Rows &bull; {{ dataset_info.columns }} Columns &bull; {{ dataset_info.missing }} Missing Values &bull; {{ dataset_info.filetype }} Format</p>
+                        {% else %}
+                        <h2>No Dataset Loaded</h2>
+                        <p>Upload a CSV, XLSX, XLS, or TXT file to start automated analysis.</p>
+                        {% endif %}
+                    </div>
+                    <a href="/upload" class="primary-btn"><i class="fa-solid fa-upload"></i> Upload Dataset</a>
+                </div>
+
+                <!-- ===== KPI CARDS ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-gauge"></i> <span data-i18n="dash.keyMetrics">Key Metrics</span></div>
+                <div class="cards cards-6">
+                    <div class="card"><div class="card-icon green"><i class="fa-solid fa-list-ol"></i></div><h3>Total Rows</h3><div class="kpi-value">{{ dataset_info.rows if dataset_info else 0 }}</div><div class="kpi-label">Records</div></div>
+                    <div class="card"><div class="card-icon purple"><i class="fa-solid fa-table-columns"></i></div><h3>Total Columns</h3><div class="kpi-value">{{ dataset_info.columns if dataset_info else 0 }}</div><div class="kpi-label">Detected Columns</div></div>
+                    <div class="card"><div class="card-icon blue"><i class="fa-solid fa-hashtag"></i></div><h3>Numerical</h3><div class="kpi-value">{{ dataset_info.numeric_cols if dataset_info else 0 }}</div><div class="kpi-label">Numeric Columns</div></div>
+                    <div class="card"><div class="card-icon yellow"><i class="fa-solid fa-tags"></i></div><h3>Categorical</h3><div class="kpi-value">{{ dataset_info.categorical_cols if dataset_info else 0 }}</div><div class="kpi-label">Categorical Columns</div></div>
+                    <div class="card"><div class="card-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div><h3>Missing Values</h3><div class="kpi-value" id="dash-missing">{{ dataset_info.missing if dataset_info else 0 }}</div><div class="kpi-label">Null Cells</div></div>
+                    <div class="card"><div class="card-icon green"><i class="fa-solid fa-gauge-high"></i></div><h3>Quality Score</h3><div class="kpi-value" id="dash-quality-score">{% if dataset_info %}{{ quality.score }}{% else %}0{% endif %}</div><div class="kpi-label" id="dash-quality-grade">{% if dataset_info %}{{ quality.grade }}{% else %}No Data{% endif %}</div></div>
+                </div>
+
+                <!-- ===== DATASET INFORMATION + QUALITY ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-circle-info"></i> <span data-i18n="dash.datasetInfo">Dataset Information</span></div>
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-circle-info"></i> Dataset Information</div>
+                        <div class="info-grid">
+                            <div class="info-card"><h4>File Name</h4><p style="font-size:14px;font-weight:600;word-break:break-word;">{{ dataset_info.filename if dataset_info else "No Dataset" }}</p></div>
+                            <div class="info-card"><h4>Rows</h4><p id="dash-info-rows">{{ dataset_info.rows if dataset_info else 0 }}</p></div>
+                            <div class="info-card"><h4>Columns</h4><p id="dash-info-cols">{{ dataset_info.columns if dataset_info else 0 }}</p></div>
+                            <div class="info-card"><h4>Missing Values</h4><p id="dash-info-missing">{{ dataset_info.missing if dataset_info else 0 }}</p></div>
+                            <div class="info-card"><h4>Duplicate Rows</h4><p id="dash-info-dup">{{ dataset_info.duplicates if dataset_info else 0 }}</p></div>
+                            <div class="info-card"><h4>Upload Date</h4><p style="font-size:14px;font-weight:600;">{{ dataset_info.uploaded if dataset_info and dataset_info.uploaded else "—" }}</p></div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-title" style="display:flex;align-items:center;gap:8px;">
+                            <span><i class="fa-solid fa-gauge-high"></i> Data Quality Score</span>
+                            <button type="button" id="qualityHelpBtn" onclick="toggleQualityHelp()" title="How is the Quality Score calculated?"
+                                style="margin-left:auto;background:var(--card2);border:1px solid var(--border);color:var(--text-secondary);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:.15s;">
+                                <i class="fa-solid fa-circle-question"></i>
+                            </button>
+                        </div>
+                        <!-- PERBAIKAN 4 — penjelasan Quality Score (collapsible) -->
+                        <div id="qualityHelpPanel" style="display:none;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:13px;line-height:1.6;">
+                            <div style="font-weight:700;margin-bottom:8px;color:var(--text);" data-i18n="quality.howToRead">How to read the Quality Score:</div>
+                            <div style="display:flex;flex-direction:column;gap:6px;">
+                                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-green" style="min-width:64px;text-align:center;">90–100</span> <span><b>Excellent</b> — <span data-i18n="quality.excellent">very clean data, ready for analysis</span></span></div>
+                                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-blue" style="min-width:64px;text-align:center;">75–89</span> <span><b>Good</b> — <span data-i18n="quality.good">fairly clean, minor fixes needed</span></span></div>
+                                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-yellow" style="min-width:64px;text-align:center;">50–74</span> <span><b>Fair</b> — <span data-i18n="quality.fair">needs cleaning before analysis</span></span></div>
+                                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-red" style="min-width:64px;text-align:center;">0–49</span> <span><b>Poor</b> — <span data-i18n="quality.poor">many issues, thorough cleaning required</span></span></div>
+                            </div>
+                            <div style="margin-top:10px;color:var(--text-secondary);" data-i18n="quality.formula">Score is computed from: percentage of missing values, number of duplicates, and data-type consistency.</div>
+                        </div>
+                        {% if dataset_info %}
+                        <div class="quality-wrap">
+                            <div class="quality-ring" id="dash-quality-ring" style="--p:{{ quality.score }};--ring:{% if quality.color=='green' %}#22c55e{% elif quality.color=='blue' %}#3b82f6{% elif quality.color=='yellow' %}#f59e0b{% else %}#ef4444{% endif %};">
+                                <div class="inner">
+                                    <div class="score" id="dash-ring-score">{{ quality.score }}</div>
+                                    <div class="lbl">/ 100</div>
+                                </div>
+                            </div>
+                            <div class="quality-meta">
+                                <div class="qrow"><span>Overall Grade</span><span><span class="badge badge-{{ quality.color }}" id="dash-q-grade">{{ quality.grade }}</span></span></div>
+                                <div class="qrow"><span>Completeness</span><span id="dash-q-completeness">{{ quality.completeness }}%</span></div>
+                                <div class="qrow"><span>Duplicate Rows</span><span id="dash-q-dup">{{ quality.duplicates }} ({{ quality.dup_pct }}%)</span></div>
+                                <div class="qrow"><span>Clean Columns</span><span id="dash-q-cols">{{ quality.complete_cols }} / {{ quality.total_cols }}</span></div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="empty-state" style="padding:34px 20px;"><i class="fa-solid fa-gauge-high"></i><p>Upload a dataset to compute its quality score.</p></div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if dataset_info %}
+                <!-- ===== STATISTICS SUMMARY ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-calculator"></i> <span data-i18n="dash.statsSummary">Statistics Summary</span></div>
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-hashtag"></i> Numerical Statistics
+                            <button class="link-btn" onclick="showPage('numerical-page')">Detail →</button>
+                        </div>
+                        {% if numerical_stats %}
+                        <div class="table-wrap">
+                            <table class="mini-table">
+                                <thead><tr><th>Column</th><th>Mean</th><th>Median</th><th>Std</th><th>Variance</th><th>Outliers</th></tr></thead>
+                                <tbody>
+                                {% for item in numerical_stats[:5] %}
+                                    <tr><td><strong>{{ item.column }}</strong></td><td>{{ item.mean }}</td><td>{{ item.median }}</td><td>{{ item.std }}</td><td>{{ item.variance }}</td>
+                                    <td><span class="badge {% if item.outlier_count > 0 %}badge-red{% else %}badge-green{% endif %}">{{ item.outlier_count }}</span></td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if numerical_stats|length > 5 %}<p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">+{{ numerical_stats|length - 5 }} more columns in Numerical Statistics.</p>{% endif %}
+                        {% else %}<p style="color:var(--text-secondary);font-size:13px;">No numeric columns.</p>{% endif %}
+                    </div>
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-tags"></i> Categorical Statistics
+                            <button class="link-btn" onclick="showPage('categorical-page')">Detail →</button>
+                        </div>
+                        {% if categorical_stats %}
+                        <div class="table-wrap">
+                            <table class="mini-table">
+                                <thead><tr><th>Column</th><th>Unique</th><th>Mode</th><th>Missing %</th></tr></thead>
+                                <tbody>
+                                {% for item in categorical_stats[:5] %}
+                                    <tr><td><strong>{{ item.column }}</strong></td><td><span class="badge badge-blue">{{ item.unique }}</span></td><td>{{ item.mode }}</td><td>{{ item.missing_pct }}</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if categorical_stats|length > 5 %}<p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">+{{ categorical_stats|length - 5 }} more columns in Categorical Statistics.</p>{% endif %}
+                        {% else %}<p style="color:var(--text-secondary);font-size:13px;">No categorical columns.</p>{% endif %}
+                    </div>
+                </div>
+
+                <!-- ===== VISUALIZATION PREVIEW THUMBNAIL GALLERY ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-chart-area"></i> <span data-i18n="dash.vizPreview">Visualization Preview</span></div>
+                <div class="panel">
+                    <div class="panel-title">
+                        <i class="fa-solid fa-chart-area"></i> Visualization Overview
+                        <span style="font-size:11px;color:var(--text-secondary);font-weight:400;margin-left:8px;"><i class="fa-solid fa-hand-pointer" style="margin-right:3px;"></i>Klik chart untuk memperbesar</span>
+                        <button class="link-btn" onclick="showPage('overview-viz-page')">Buka semua &rarr;</button>
+                    </div>
+                    <div id="dash-viz-thumbnails" class="dash-thumb-grid">
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-hist','Histogram','fa-chart-column')">
+                            <div class="dash-thumb-inner"><div id="dt-hist" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-chart-column"></i> Histogram</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-box','Boxplot','fa-box')">
+                            <div class="dash-thumb-inner"><div id="dt-box" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-box"></i> Boxplot</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-pie','Pie Chart','fa-chart-pie')">
+                            <div class="dash-thumb-inner"><div id="dt-pie" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-chart-pie"></i> Pie Chart</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-heat','Correlation Heatmap','fa-fire')">
+                            <div class="dash-thumb-inner"><div id="dt-heat" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-fire"></i> Heatmap</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-scatter','Scatter Plot','fa-braille')">
+                            <div class="dash-thumb-inner"><div id="dt-scatter" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-braille"></i> Scatter</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                        <div class="dash-thumb-card" onclick="expandDashChart('dt-bar','Bar Chart (Kategori)','fa-chart-bar')">
+                            <div class="dash-thumb-inner"><div id="dt-bar" class="dash-thumb-plot"></div></div>
+                            <div class="dash-thumb-label"><i class="fa-solid fa-chart-bar"></i> Bar Chart</div>
+                            <div class="dash-thumb-expand"><i class="fa-solid fa-expand"></i></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Missing Value Panel -->
+                <div class="panel" style="margin-top:0;">
+                    <div class="panel-title"><i class="fa-solid fa-circle-half-stroke"></i> Missing Value Overview</div>
+                    {% if missing_overview %}
+                        {% for m in missing_overview %}
+                        <div class="miss-row">
+                            <div class="mname" title="{{ m.column }}">{{ m.column }}</div>
+                            <div class="miss-bar"><span style="width:{{ m.pct }};"></span></div>
+                            <div class="mval">{{ m.missing }} &middot; {{ m.pct }}</div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <ul class="insight-list"><li style="border-left-color:var(--success);"><i class="fa-solid fa-circle-check" style="color:var(--success);"></i> No missing values detected &mdash; your dataset is complete.</li></ul>
+                    {% endif %}
+                </div>
+
+                <!-- ===== INSIGHTS ===== -->
+                {% if top_highlights or insights %}
+                <div class="exec-section-label"><i class="fa-solid fa-lightbulb"></i> <span data-i18n="dash.insights">Insights</span></div>
+                {% endif %}
+                {% if top_highlights %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-ranking-star"></i> Top Insights</div>
+                    <div class="highlight-grid">
+                        {% for h in top_highlights %}
+                        <div class="highlight-card hl-{{ h.color }}">
+                            <div class="hl-ic"><i class="fa-solid {{ h.icon }}"></i></div>
+                            <div><h4>{{ h.title }}</h4><p>{{ h.text }}</p></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if insights %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-robot"></i> Automatic Insights
+                        <button class="link-btn" onclick="showPage('interpretation-page')">View all →</button>
+                    </div>
+                    <div class="auto-insight-grid">
+                        {% for insight in insights[:8] %}
+                        <div class="auto-insight {% if '[Time Series]' in insight or '[Trend]' in insight or '[Seasonality]' in insight or '[Fluctuation]' in insight or '[Anomaly]' in insight %}ts{% endif %}">
+                            <i class="fa-solid fa-lightbulb"></i><span>{{ insight }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% if insights|length > 8 %}<p style="font-size:12px;color:var(--text-secondary);margin-top:12px;">+{{ insights|length - 8 }} more findings in Interpretation &amp; Auto Insights.</p>{% endif %}
+                </div>
+                {% endif %}
+
+                <!-- ===== DATA PREVIEW ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-table"></i> <span data-i18n="dash.dataPreview">Data Preview</span></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-table"></i> Data Preview
+                        <button type="button" class="primary-btn" onclick="openDatasetModal()" style="float:right;padding:7px 14px;font-size:13px;background:var(--primary);border:none;cursor:pointer;"><i class="fa-solid fa-up-right-from-square"></i> View Full Dataset</button>
+                    </div>
+                    {% if preview_data %}
+                    <div class="table-wrap">
+                        <table class="mini-table">
+                            <thead><tr>{% for col in preview_data[0].keys() %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+                            <tbody>{% for row in preview_data[:5] %}<tr>{% for value in row.values() %}<td>{% if value is none %}<span style="color:var(--danger);font-style:italic;">null</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+                        </table>
+                    </div>
+                    <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">Showing first 5 rows of {{ dataset_info.rows }}.</p>
+                    {% endif %}
+                </div>
+
+                <!-- ===== QUICK ACTIONS ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="dash.quickActions">Quick Actions</span></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Quick Actions</div>
+                    <div class="qa-grid">
+                        <a class="qa-btn" href="/report/generate"><div class="qa-ic"><i class="fa-solid fa-file-pdf"></i></div><div><h4>Generate PDF Report</h4><p>Full EDA report</p></div></a>
+                        <button class="qa-btn" onclick="showPage('download-page')"><div class="qa-ic"><i class="fa-solid fa-download"></i></div><div><h4>Download Dataset</h4><p>CSV · Excel · JSON</p></div></button>
+                        <button class="qa-btn" onclick="showPage('cleaning-page')"><div class="qa-ic"><i class="fa-solid fa-broom"></i></div><div><h4>Open Data Cleaning</h4><p>Fix &amp; clean data</p></div></button>
+                        <button class="qa-btn" onclick="showPage('overview-viz-page')"><div class="qa-ic"><i class="fa-solid fa-chart-column"></i></div><div><h4>Open Visualization</h4><p>Explore charts</p></div></button>
+                        <a class="qa-btn" href="/upload"><div class="qa-ic"><i class="fa-solid fa-upload"></i></div><div><h4>Upload Data</h4><p>Add a new dataset</p></div></a>
+                        <button class="qa-btn" onclick="showPage('numerical-page')"><div class="qa-ic"><i class="fa-solid fa-calculator"></i></div><div><h4>Statistics</h4><p>Descriptive summaries</p></div></button>
+                    </div>
+                </div>
+
+                <!-- ===== DATASET HISTORY (REVISI 10) ===== -->
+                <div class="exec-section-label"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="dash.datasetHistory">Dataset History</span></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="dash.recentDatasets">Recent Datasets</span>
+                        <button class="link-btn" onclick="showPage('history-page')" data-i18n="dash.viewAll">View all →</button>
+                    </div>
+                    <div id="dash-history-list" class="dh-list">
+                        <div class="dh-empty"><i class="fa-solid fa-clock-rotate-left"></i><span data-i18n="history.empty">No dataset history yet. Upload a dataset to populate this list.</span></div>
+                    </div>
+                </div>
+
+                <!-- ===== RECENT ACTIVITY ===== -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</div>
+                    <div class="activity-feed">
+                        <div class="activity-item"><div class="act-ic green"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                            <div class="act-body"><h5>Dataset Uploaded</h5><p>{{ dataset_info.filename }}</p></div>
+                            <span class="act-time">{{ dataset_info.uploaded if dataset_info.uploaded else 'recently' }}</span></div>
+                        <div class="activity-item"><div class="act-ic blue"><i class="fa-solid fa-calculator"></i></div>
+                            <div class="act-body"><h5>Statistics Generated</h5><p>{{ numerical_stats|length }} numeric &amp; {{ categorical_stats|length }} categorical columns</p></div>
+                            <span class="act-time">auto</span></div>
+                        <div class="activity-item"><div class="act-ic purple"><i class="fa-solid fa-chart-column"></i></div>
+                            <div class="act-body"><h5>Visualization Generated</h5><p>Univariate, Bivariate, Multivariate &amp; Time Series ready</p></div>
+                            <span class="act-time">auto</span></div>
+                        <div class="activity-item"><div class="act-ic yellow"><i class="fa-solid fa-file-pdf"></i></div>
+                            <div class="act-body"><h5>Report Available</h5><p>Generate the PDF EDA report anytime</p></div>
+                            <span class="act-time"><a href="/report/generate" style="color:var(--primary);text-decoration:none;">download</a></span></div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state" style="margin-top:10px;"><i class="fa-solid fa-cloud-arrow-up"></i><h3>No Dataset Loaded</h3><p>Upload a dataset to populate the executive summary. <a href="/upload">Upload now →</a></p></div>
+                {% endif %}
+            </div>
+
+            <!-- 2. PREVIEW DATA -->
+            <div id="preview-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.preview">Preview Data</h1><p>Dataset overview, structure and a snapshot of the records</p></div>
+                <div class="page-tabs">
+                    <button class="page-tab" data-tab-target="preview-page" onclick="showPage('preview-page')"><i class="fa-solid fa-eye"></i> Preview Data</button>
+                    <button class="page-tab" data-tab-target="cleaning-page" onclick="showPage('cleaning-page')"><i class="fa-solid fa-broom"></i> Data Cleaning</button>
+                </div>
+                <div class="cards">
+                    <div class="card"><div class="card-icon blue"><i class="fa-solid fa-list-ol"></i></div><h3>Rows</h3><div class="kpi-value" id="kpi-rows">{{ dataset_info.rows if dataset_info else 0 }}</div><div class="kpi-label">Total Records</div></div>
+                    <div class="card"><div class="card-icon purple"><i class="fa-solid fa-table-columns"></i></div><h3>Columns</h3><div class="kpi-value" id="kpi-cols">{{ dataset_info.columns if dataset_info else 0 }}</div><div class="kpi-label">Total Features</div></div>
+                    <div class="card"><div class="card-icon red"><i class="fa-solid fa-circle-xmark"></i></div><h3>Missing Values</h3><div class="kpi-value" id="kpi-missing">{{ dataset_info.missing if dataset_info else 0 }}</div><div class="kpi-label">Null Cells</div></div>
+                    <div class="card"><div class="card-icon yellow"><i class="fa-solid fa-copy"></i></div><h3>Duplicate Rows</h3><div class="kpi-value" id="kpi-dup">{{ dataset_info.duplicates if dataset_info else 0 }}</div><div class="kpi-label">Exact Duplicates</div></div>
+                </div>
+                <!-- PERBAIKAN 3 — Missing Value Summary per kolom -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-circle-half-stroke"></i> Ringkasan Missing Value per Kolom</div>
+                    <div id="preview-missing-summary" class="table-wrap">
+                        <div class="empty-state" style="padding:24px;"><i class="fa-solid fa-spinner fa-spin"></i><p>Memuat ringkasan…</p></div>
+                    </div>
+                </div>
+
+                <!-- PERBAIKAN 3 — DataTable interaktif (search, pagination, export CSV/Excel/PDF/Print) -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-table"></i> Tabel Dataset Interaktif
+                        <button type="button" class="primary-btn solid-primary" onclick="openDatasetModal()" style="float:right;padding:7px 14px;font-size:13px;background:var(--primary);border:none;cursor:pointer;"><i class="fa-solid fa-up-right-from-square"></i> Tampilan Penuh</button>
+                    </div>
+                    {% if preview_data %}
+                    <div id="preview-full-wrap" class="table-wrap">
+                        <div class="empty-state" style="padding:24px;"><i class="fa-solid fa-spinner fa-spin"></i><p>Menyiapkan tabel interaktif…</p></div>
+                    </div>
+                    {% else %}
+                    <div class="empty-state"><i class="fa-solid fa-table"></i><h3>Belum Ada Data</h3><p>Unggah dataset untuk melihat data. <a href="#" onclick="openUploadModal();return false;">Upload sekarang →</a></p></div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 2b. DATA CLEANING -->
+            <div id="cleaning-page" class="page-content">
+                <div class="page-header"><h1>Data Cleaning</h1><p>Clean your dataset — changes apply to the working copy and feed all analyses</p></div>
+                <div class="page-tabs">
+                    <button class="page-tab" data-tab-target="preview-page" onclick="showPage('preview-page')"><i class="fa-solid fa-eye"></i> Preview Data</button>
+                    <button class="page-tab" data-tab-target="cleaning-page" onclick="showPage('cleaning-page')"><i class="fa-solid fa-broom"></i> Data Cleaning</button>
+                </div>
+                {% if dataset_info %}
+                <div class="cards">
+                    <div class="card"><div class="card-icon blue"><i class="fa-solid fa-list-ol"></i></div><h3>Rows</h3><div class="kpi-value" id="clean-rows">{{ dataset_info.rows }}</div><div class="kpi-label">Current Records</div></div>
+                    <div class="card clean-clickable" onclick="openCleanDetail('missing')"><div class="card-icon red"><i class="fa-solid fa-circle-xmark"></i></div><h3>Missing</h3><div class="kpi-value" id="clean-missing">{{ dataset_info.missing }}</div><div class="kpi-label">Null Cells</div><div class="clean-hint"><i class="fa-solid fa-hand-pointer"></i> Click to clean</div></div>
+                    <div class="card clean-clickable" onclick="openCleanDetail('duplicates')"><div class="card-icon yellow"><i class="fa-solid fa-copy"></i></div><h3>Duplicates</h3><div class="kpi-value" id="clean-dup">{{ dataset_info.duplicates }}</div><div class="kpi-label">Exact Duplicates</div><div class="clean-hint"><i class="fa-solid fa-hand-pointer"></i> Click to clean</div></div>
+                    <div class="card clean-clickable" onclick="openCleanDetail('outliers')"><div class="card-icon purple"><i class="fa-solid fa-arrows-left-right-to-line"></i></div><h3>Outliers</h3><div class="kpi-value" id="clean-outliers">—</div><div class="kpi-label">IQR Detected</div><div class="clean-hint"><i class="fa-solid fa-hand-pointer"></i> Click to clean</div></div>
+                    <div class="card"><div class="card-icon green"><i class="fa-solid fa-table-columns"></i></div><h3>Columns</h3><div class="kpi-value" id="clean-colcount">{{ dataset_info.columns }}</div><div class="kpi-label">Features</div></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Cleaning Operations</div>
+                    <!-- PERBAIKAN 5 — Smart Clean sekali klik -->
+                    <div style="margin-bottom:16px;">
+                        <button class="primary-btn" style="background:linear-gradient(135deg,#6366f1,#3b82f6);border:none;padding:14px 24px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:10px;width:100%;justify-content:center;border-radius:12px;cursor:pointer;" onclick="runSmartClean()">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Smart Clean (1 Klik) — Auto Semua Tahap
+                        </button>
+                        <p style="font-size:12px;color:var(--text-secondary);margin-top:6px;text-align:center;">Otomatis: Hapus Duplikat → Isi Missing Value → Perbaiki Tipe Data → Hapus Outlier</p>
+                    </div>
+                    <div class="clean-grid">
+                        <button class="clean-btn" onclick="runClean('fill_mean')"><i class="fa-solid fa-equals"></i><div><div class="ct">Fill Missing — Mean</div><div class="cd">Numeric columns</div></div></button>
+                        <button class="clean-btn" onclick="runClean('fill_median')"><i class="fa-solid fa-divide"></i><div><div class="ct">Fill Missing — Median</div><div class="cd">Numeric columns</div></div></button>
+                        <button class="clean-btn" onclick="runClean('fill_mode')"><i class="fa-solid fa-ranking-star"></i><div><div class="ct">Fill Missing — Mode</div><div class="cd">All columns</div></div></button>
+                        <button class="clean-btn" onclick="runClean('drop_missing')"><i class="fa-solid fa-eraser"></i><div><div class="ct">Drop Missing</div><div class="cd">Remove null rows</div></div></button>
+                        <button class="clean-btn" onclick="runClean('remove_duplicates')"><i class="fa-solid fa-clone"></i><div><div class="ct">Remove Duplicates</div><div class="cd">Exact duplicate rows</div></div></button>
+                        <button class="clean-btn" onclick="runClean('remove_outliers')"><i class="fa-solid fa-arrows-left-right-to-line"></i><div><div class="ct">Remove Outliers</div><div class="cd">IQR method</div></div></button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-right-left"></i> Convert Data Type</div>
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
+                        <div><label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;">Column</label>
+                            <select id="conv-col" class="selector" style="min-width:200px;"></select></div>
+                        <div><label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;">Target Type</label>
+                            <select id="conv-type" class="selector" style="min-width:160px;">
+                                <option value="int">Integer</option><option value="float">Float</option>
+                                <option value="string">String</option><option value="category">Category</option>
+                                <option value="datetime">Datetime</option>
+                            </select></div>
+                        <button class="primary-btn" onclick="runConvert()"><i class="fa-solid fa-check"></i> Convert</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Cleaning Log</div>
+                    <ul class="insight-list" id="clean-log"><li><i class="fa-solid fa-circle-info"></i> No operations yet. Apply a cleaning step above.</li></ul>
+                    <div style="margin-top:14px;"><a href="/download/cleaned" class="primary-btn" style="background:var(--success);"><i class="fa-solid fa-download"></i> Download Cleaned CSV</a></div>
+                </div>
+                {% else %}
+                <div class="empty-state"><i class="fa-solid fa-broom"></i><h3>No Dataset Loaded</h3><p>Upload a dataset to start cleaning. <a href="/upload">Upload now →</a></p></div>
+                {% endif %}
+            </div>
+
+            <!-- 3. NUMERICAL STATS -->
+            <div id="numerical-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.numerical">Numerical Statistics</h1><p>Descriptive statistics for all numeric columns</p></div>
+                {% if numerical_stats %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-sigma"></i> Numerical Summary Table</div>
+                    <div class="table-wrap">
+                        <table id="numerical-table">
+                            <thead><tr><th>Column</th><th>Mean</th><th>Median</th><th>Mode</th><th>Std Dev</th><th>Variance</th><th>Min</th><th>Max</th><th>Skewness</th><th>Kurtosis</th><th>Missing</th><th>Missing %</th><th>Outliers</th><th>Normality</th></tr></thead>
+                            <tbody>
+                            {% for item in numerical_stats %}
+                                <tr>
+                                    <td><strong>{{ item.column }}</strong></td><td>{{ item.mean }}</td><td>{{ item.median }}</td><td>{{ item.mode }}</td><td>{{ item.std }}</td><td>{{ item.variance }}</td><td>{{ item.min }}</td><td>{{ item.max }}</td>
+                                    <td><span class="badge {% if item.skewness|float > 1 or item.skewness|float < -1 %}badge-yellow{% else %}badge-green{% endif %}">{{ item.skewness }}</span></td>
+                                    <td>{{ item.kurtosis }}</td><td>{{ item.missing_count }}</td><td>{{ item.missing_pct }}</td>
+                                    <td><span class="badge {% if item.outlier_count > 0 %}badge-red{% else %}badge-green{% endif %}">{{ item.outlier_count }}</span></td>
+                                    <td><span class="badge {% if item.is_normal %}badge-green{% else %}badge-yellow{% endif %}">{{ 'Normal' if item.is_normal else 'Non-Normal' }}</span></td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% else %}<div class="empty-state"><i class="fa-solid fa-hashtag"></i><h3>No Numerical Data</h3><p>Upload a dataset with numeric columns. <a href="/upload">Upload now →</a></p></div>{% endif %}
+            </div>
+
+            <!-- 4. CATEGORICAL STATS -->
+            <div id="categorical-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.categorical">Categorical Statistics</h1><p>Frequency, mode, and distribution of categorical columns</p></div>
+                {% if categorical_stats %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-tags"></i> Categorical Summary Table</div>
+                    <div class="table-wrap">
+                        <table id="categorical-table">
+                            <thead><tr><th>Column</th><th>Unique Categories</th><th>Mode</th><th>Mode Frequency</th><th>Mode %</th><th>Missing Count</th><th>Missing %</th></tr></thead>
+                            <tbody>
+                            {% for item in categorical_stats %}
+                                <tr><td><strong>{{ item.column }}</strong></td><td><span class="badge badge-blue">{{ item.unique }}</span></td><td>{{ item.mode }}</td><td>{{ item.mode_freq }}</td><td>{{ item.mode_pct }}</td>
+                                <td><span class="badge {% if item.missing > 0 %}badge-red{% else %}badge-green{% endif %}">{{ item.missing }}</span></td><td>{{ item.missing_pct }}</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% else %}<div class="empty-state"><i class="fa-solid fa-tags"></i><h3>No Categorical Data</h3><p>Upload a dataset with text/categorical columns. <a href="/upload">Upload now →</a></p></div>{% endif %}
+            </div>
+
+            <!-- 5a. OVERVIEW VISUALIZATION (MODE 2 — automatic, no column picking) -->
+            <div id="overview-viz-page" class="page-content">
+                <div class="page-header"><h1>Visualization</h1><p>Two modes — pick a single variable, or see an automatic overview of the whole dataset</p></div>
+                <div class="viz-mode-tabs">
+                    <button class="viz-mode-tab" onclick="showPage('univariate-page')"><i class="fa-solid fa-sliders"></i> Per Variable</button>
+                    <button class="viz-mode-tab active" onclick="showPage('overview-viz-page')"><i class="fa-solid fa-layer-group"></i> Overview Visualization</button>
+                </div>
+                {% if dataset_info %}
+                <p style="color:var(--text-secondary);font-size:13px;margin:-6px 0 18px;"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--primary);"></i> Generated automatically from the whole dataset — use the filter below to focus on a single chart type.</p>
+
+                <!-- ===== VISUALIZATION FILTER ===== -->
+                <div class="viz-filter" id="vizFilter">
+                    <span class="viz-filter-label"><i class="fa-solid fa-filter"></i> Filter:</span>
+                    <button class="viz-chip active" data-viz-filter="all" onclick="applyVizFilter('all', this)">All</button>
+                    <button class="viz-chip" data-viz-filter="histogram" onclick="applyVizFilter('histogram', this)">Histogram</button>
+                    <button class="viz-chip" data-viz-filter="boxplot" onclick="applyVizFilter('boxplot', this)">Boxplot</button>
+                    <button class="viz-chip" data-viz-filter="qq" onclick="applyVizFilter('qq', this)">QQ Plot</button>
+                    <button class="viz-chip" data-viz-filter="scatter" onclick="applyVizFilter('scatter', this)">Scatter</button>
+                    <button class="viz-chip" data-viz-filter="heatmap" onclick="applyVizFilter('heatmap', this)">Heatmap</button>
+                    <button class="viz-chip" data-viz-filter="pie" onclick="applyVizFilter('pie', this)">Pie Chart</button>
+                    <button class="viz-chip" data-viz-filter="count" onclick="applyVizFilter('count', this)">Count Plot</button>
+                    <button class="viz-chip" data-viz-filter="pareto" onclick="applyVizFilter('pareto', this)">Pareto</button>
+                    <button class="viz-chip" data-viz-filter="timeseries" onclick="applyVizFilter('timeseries', this)">Time Series</button>
+                </div>
+
+                <div class="viz-grid" id="vizGrid">
+
+                    <!-- Histograms (all numeric) -->
+                    <div class="viz-item viz-span" data-viz="histogram">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-chart-column"></i> Histograms — All Numeric Columns</div>
+                            <div id="ov-histograms" class="ov-small-grid"></div>
+                        </div>
+                    </div>
+
+                    <!-- Boxplot (single) -->
+                    <div class="viz-item" data-viz="boxplot">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-box"></i> Boxplot — First Numeric Column</div>
+                            <div id="ov-boxplot" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Distribution summary (standardized boxplots) -->
+                    <div class="viz-item" data-viz="boxplot">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-chart-simple"></i> Distribution Summary (standardized)</div>
+                            <div id="ov-distribution" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- QQ Plot -->
+                    <div class="viz-item" data-viz="qq">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-chart-line"></i> QQ Plot — Normality (First Numeric)</div>
+                            <div id="ov-qq" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Scatter -->
+                    <div class="viz-item" data-viz="scatter">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-braille"></i> Scatter — First Two Numeric Columns</div>
+                            <div id="ov-scatter" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Correlation Heatmap -->
+                    <div class="viz-item" data-viz="heatmap">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-fire"></i> Correlation Heatmap</div>
+                            <div id="ov-correlation" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Pie Chart -->
+                    <div class="viz-item" data-viz="pie">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-chart-pie"></i> Pie Chart — First Categorical Column</div>
+                            <div id="ov-pie" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Pareto -->
+                    <div class="viz-item" data-viz="pareto">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-arrow-down-9-1"></i> Pareto Chart — First Categorical Column</div>
+                            <div id="ov-pareto" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Count Plot (categories small multiples) -->
+                    <div class="viz-item viz-span" data-viz="count">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-tags"></i> Count Plot — All Categorical Columns</div>
+                            <div id="ov-categories" class="ov-small-grid"></div>
+                        </div>
+                    </div>
+
+                    <!-- Time Series -->
+                    <div class="viz-item viz-span" data-viz="timeseries">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-wave-square"></i> Time Series — Auto Detected</div>
+                            <div id="ov-timeseries-mini" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Missing values (shown under All) -->
+                    <div class="viz-item" data-viz="missing">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-circle-half-stroke"></i> Missing Value Visualization</div>
+                            <div id="ov-missing" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Outliers (shown under All) -->
+                    <div class="viz-item" data-viz="outliers">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-arrows-left-right-to-line"></i> Outlier Overview (IQR)</div>
+                            <div id="ov-outliers" class="chart-uniform"></div>
+                        </div>
+                    </div>
+
+                    <!-- Pairplot (shown under All) -->
+                    <div class="viz-item viz-span" data-viz="pairplot">
+                        <div class="panel">
+                            <div class="panel-title"><i class="fa-solid fa-table-cells"></i> Pairplot (Scatter Matrix)</div>
+                            <div id="ov-pairplot" style="min-height:460px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Empty notice when a filter has no matching chart -->
+                    <div class="viz-item viz-span" id="viz-no-match" style="display:none;">
+                        <div class="empty-state" style="padding:50px 20px;"><i class="fa-solid fa-chart-area"></i><h3>No chart for this filter</h3><p>This dataset has no column suitable for the selected visualization.</p></div>
+                    </div>
+
+                </div>
+                {% else %}
+                <div class="empty-state"><i class="fa-solid fa-layer-group"></i><h3>No Dataset Loaded</h3><p>Upload a dataset to see the automatic overview. <a href="/upload">Upload now →</a></p></div>
+                {% endif %}
+            </div>
+
+            <!-- 5. UNIVARIATE -->
+            <div id="univariate-page" class="page-content">
+                <div class="page-header"><h1>Univariate Visualization</h1><p>Distribution of a single variable — Histogram, Boxplot, KDE, Violin, QQ and category charts</p></div>
+                <div class="viz-mode-tabs">
+                    <button class="viz-mode-tab active" onclick="showPage('univariate-page')"><i class="fa-solid fa-sliders"></i> Per Variable</button>
+                    <button class="viz-mode-tab" onclick="showPage('overview-viz-page')"><i class="fa-solid fa-layer-group"></i> Overview Visualization</button>
+                </div>
+                <!-- Variable + Visualization filter (horizontal — REVISI 3) -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-filter"></i> Visualization Filter</div>
+                    <div class="uni-filter-row">
+                        <div>
+                            <label class="sel-label">Visualization Type</label>
+                            <select id="uni-viz-type" class="selector" style="min-width:220px;" onchange="applyUnivariateFilter()">
+                                <option value="all">All Visualization</option>
+                                <option value="histogram">Histogram</option>
+                                <option value="boxplot">Boxplot</option>
+                                <option value="density">Density Plot (KDE)</option>
+                                <option value="violin">Violin Plot</option>
+                                <option value="qq">QQ Plot</option>
+                                <option value="pareto">Pareto Chart</option>
+                                <option value="count">Count Plot / Bar Chart</option>
+                                <option value="pie">Pie Chart</option>
+                                <option value="donut">Donut Chart</option>
+                            </select>
+                        </div>
+                        <div data-uvar="numeric">
+                            <label class="sel-label">Numeric Variable</label>
+                            <select id="uni-col-select" class="selector" style="min-width:240px;" onchange="renderUnivariate()"></select>
+                        </div>
+                        <div data-uvar="categorical">
+                            <label class="sel-label">Categorical Variable</label>
+                            <select id="uni-cat-select" class="selector" style="min-width:240px;" onchange="renderCatCharts()"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="panel" data-uviz="histogram"><div class="panel-title"><i class="fa-solid fa-chart-column"></i> Histogram</div><div id="hist-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="boxplot"><div class="panel-title"><i class="fa-solid fa-box"></i> Boxplot</div><div id="box-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="density"><div class="panel-title"><i class="fa-solid fa-chart-area"></i> Density Plot (KDE)</div><div id="density-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="violin"><div class="panel-title"><i class="fa-solid fa-wine-bottle"></i> Violin Plot</div><div id="violin-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="qq"><div class="panel-title"><i class="fa-solid fa-chart-line"></i> QQ Plot (Normality)</div><div id="qq-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="pareto"><div class="panel-title"><i class="fa-solid fa-arrow-down-9-1"></i> Pareto Chart</div><div id="pareto-chart" class="chart-uniform"></div></div>
+                </div>
+                <div class="grid-2">
+                    <div class="panel" data-uviz="count"><div class="panel-title"><i class="fa-solid fa-chart-simple"></i> Count Plot / Bar Chart</div><div id="catbar-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="pie"><div class="panel-title"><i class="fa-solid fa-chart-pie"></i> Pie Chart</div><div id="pie-chart" class="chart-uniform"></div></div>
+                    <div class="panel" data-uviz="donut" style="grid-column:span 2;"><div class="panel-title"><i class="fa-solid fa-circle-notch"></i> Donut Chart</div><div id="donut-chart" class="chart-uniform"></div></div>
+                </div>
+            </div>
+
+            <!-- 6. BIVARIATE -->
+            <div id="bivariate-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.bivariate">Bivariate Visualization</h1><p>Relationship between two variables — numeric↔numeric, categorical↔numeric and categorical↔categorical</p></div>
+
+                <div class="viz-section-label"><i class="fa-solid fa-arrow-right-arrow-left"></i> Numerical vs Numerical</div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-sliders"></i> Select Axes</div>
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                        <div><label class="sel-label">X Axis</label><select id="biv-x-select" class="selector" style="min-width:200px;" onchange="renderBivariate()"></select></div>
+                        <div><label class="sel-label">Y Axis</label><select id="biv-y-select" class="selector" style="min-width:200px;" onchange="renderBivariate()"></select></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-braille"></i> Scatter Plot</div><div id="scatter-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-chart-line"></i> Regression Plot</div><div id="regression-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-fire"></i> Correlation Heatmap</div><div id="biv-heatmap-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-border-all"></i> Joint Plot</div><div id="joint-chart" class="chart-uniform"></div></div>
+                </div>
+
+                <div class="viz-section-label"><i class="fa-solid fa-layer-group"></i> Categorical vs Numerical</div>
+                <div class="panel">
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                        <div><label class="sel-label">Categorical</label><select id="cn-cat-select" class="selector" style="min-width:200px;" onchange="renderCatNum()"></select></div>
+                        <div><label class="sel-label">Numeric</label><select id="cn-num-select" class="selector" style="min-width:200px;" onchange="renderCatNum()"></select></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-box"></i> Boxplot by Category</div><div id="box-by-cat" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-wine-bottle"></i> Violin by Category</div><div id="violin-by-cat" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-chart-bar"></i> Grouped Bar (Mean)</div><div id="grouped-bar" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-grip-lines-vertical"></i> Strip Plot</div><div id="strip-chart" class="chart-uniform"></div></div>
+                    <div class="panel" style="grid-column:span 2;"><div class="panel-title"><i class="fa-solid fa-bug"></i> Swarm-style Plot</div><div id="swarm-chart" class="chart-uniform"></div></div>
+                </div>
+
+                <div class="viz-section-label"><i class="fa-solid fa-table-cells-large"></i> Categorical vs Categorical</div>
+                <div class="panel">
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                        <div><label class="sel-label">Category A</label><select id="cc-a-select" class="selector" style="min-width:200px;" onchange="renderCatCat()"></select></div>
+                        <div><label class="sel-label">Category B</label><select id="cc-b-select" class="selector" style="min-width:200px;" onchange="renderCatCat()"></select></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-layer-group"></i> Grouped Count</div><div id="grouped-count" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-chart-column"></i> Stacked Bar</div><div id="stacked-bar" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-fire"></i> Heatmap Crosstab</div><div id="crosstab-heatmap" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-table-cells"></i> Mosaic (Proportion)</div><div id="mosaic-chart" class="chart-uniform"></div></div>
+                </div>
+            </div>
+
+            <!-- 7. MULTIVARIATE -->
+            <div id="multivariate-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.multivariate">Multivariate Visualization</h1><p>Patterns across many variables — correlation, pair plot, bubble, parallel coordinates &amp; feature relationships</p></div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-fire"></i> Correlation Heatmap</div><div id="heatmap-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-circle-dot"></i> Bubble Chart (4 variables)</div><div id="bubble-chart" class="chart-uniform"></div></div>
+                </div>
+                <div class="panel"><div class="panel-title"><i class="fa-solid fa-table-cells"></i> Pair Plot (Scatter Matrix)</div><div id="pairplot-chart" style="min-height:460px;"></div></div>
+                <div class="panel"><div class="panel-title"><i class="fa-solid fa-grip-lines"></i> Parallel Coordinates</div><div id="parallel-chart" class="chart-tall"></div></div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-ranking-star"></i> Top Feature Correlations</div><div id="topcorr-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-arrow-trend-up"></i> Strongest Relationship (Scatter)</div><div id="relscatter-chart" class="chart-uniform"></div></div>
+                </div>
+            </div>
+
+            <!-- 8. TIME SERIES -->
+            <div id="timeseries-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.timeseries">Time Series Visualization</h1><p>Line chart, trend, rolling/moving average and seasonal analysis — from the real datetime column</p></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-sliders"></i> Select Series</div>
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                        <div><label class="sel-label">Date Column</label><select id="ts-date-select" class="selector" style="min-width:200px;" onchange="renderTimeSeries()"></select></div>
+                        <div><label class="sel-label">Value Column</label><select id="ts-value-select" class="selector" style="min-width:200px;" onchange="renderTimeSeries()"></select></div>
+                    </div>
+                </div>
+                <div class="panel"><div class="panel-title"><i class="fa-solid fa-wave-square"></i> Line Chart + Trend + Moving Average</div><div id="timeseries-chart" class="chart-tall"></div></div>
+                <div class="grid-2">
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-calendar-days"></i> Seasonal — by Month</div><div id="season-month-chart" class="chart-uniform"></div></div>
+                    <div class="panel"><div class="panel-title"><i class="fa-solid fa-calendar-week"></i> Seasonal — by Weekday</div><div id="season-weekday-chart" class="chart-uniform"></div></div>
+                </div>
+            </div>
+
+            <!-- 9. INTERPRETATION -->
+            <div id="interpretation-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.interpretation">Interpretation &amp; Auto Insights</h1><p>Automated findings generated from your dataset</p></div>
+                {% if insight_table %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-table-list"></i> <span data-i18n="interp.tableTitle">Interpretation Table</span></div>
+                    <p style="color:var(--text-secondary);font-size:13px;margin-bottom:12px;" data-i18n="interp.tableDesc">Structured interpretation of your dataset, ready for presentation.</p>
+                    <div class="interp-table-wrap">
+                        <table class="interp-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="interp.colType">Analysis Type</th>
+                                    <th data-i18n="interp.colVar">Variable</th>
+                                    <th data-i18n="interp.colResult">Result</th>
+                                    <th data-i18n="interp.colInterp">Interpretation</th>
+                                </tr>
+                            </thead>
+                            <tbody id="interp-table-body">
+                                <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-secondary);">Loading…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <script type="application/json" id="interp-data" data-no-i18n="1">{{ insight_table | tojson }}</script>
+                {% if insights %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-robot"></i> <span data-i18n="interp.rawTitle">Auto Insight Generator</span></div>
+                    <ul class="insight-list">{% for insight in insights %}<li><i class="fa-solid fa-lightbulb"></i> {{ insight }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
+                {% else %}<div class="empty-state"><i class="fa-solid fa-lightbulb"></i><h3>No Insights Available</h3><p>Upload a dataset to generate interpretation. <a href="/upload">Upload now →</a></p></div>{% endif %}
+            </div>
+
+            <!-- 9b. DATASET HISTORY (REVISI 6) -->
+            <div id="history-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.history">Dataset History</h1><p>Datasets you have uploaded — reload a previous dataset or remove it from the list</p></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Upload History</div>
+                    <div class="history-table-wrap">
+                        <table class="history-table">
+                            <thead>
+                                <tr><th>Dataset Name</th><th>Upload Time</th><th>Rows</th><th>Columns</th><th>File Size</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody id="history-body">
+                                <tr><td colspan="6" style="text-align:center;padding:26px;color:var(--text-secondary);">Open this page to load your dataset history.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top:14px;"><button class="primary-btn" style="background:var(--card2);color:var(--text);border:1px solid var(--border);" onclick="loadDatasetHistory()"><i class="fa-solid fa-rotate"></i> Refresh History</button></div>
+                </div>
+            </div>
+
+            <!-- 10. REPORTS -->
+            <div id="reports-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.reports">Reports</h1><p>Generate a complete PDF EDA report</p></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-file-pdf"></i> PDF Report Generator</div>
+                    {% if dataset_info %}
+                    <ul class="insight-list" style="margin-bottom:20px;">
+                        <li><i class="fa-solid fa-circle-check"></i> <strong>Cover & Executive Summary</strong> — ringkasan eksekutif & skor kualitas data</li>
+                        <li><i class="fa-solid fa-circle-check"></i> <strong>Dataset & Data Quality</strong> — overview, missing, duplikat, outlier</li>
+                        <li><i class="fa-solid fa-circle-check"></i> <strong>Statistics & Correlation</strong> — statistik deskriptif numerik & kategorikal</li>
+                        <li><i class="fa-solid fa-circle-check"></i> <strong>Visualization Insights</strong> — setiap grafik dilengkapi interpretasi otomatis</li>
+                        <li><i class="fa-solid fa-circle-check"></i> <strong>Key Findings & Recommendations</strong> — temuan kunci & kesimpulan akhir</li>
+                    </ul>
+                    <div class="report-actions">
+                        <a href="/report/preview" target="_blank" class="report-btn"><i class="fa-solid fa-eye"></i> Preview Report</a>
+                        <a href="/report/generate" class="report-btn green"><i class="fa-solid fa-file-pdf"></i> Download PDF Report</a>
+                        <a href="/download/html" class="report-btn"><i class="fa-solid fa-file-code"></i> Export HTML Dashboard</a>
+                    </div>
+                    {% else %}<div class="empty-state"><i class="fa-solid fa-file-pdf"></i><h3>No Dataset Loaded</h3><p>Upload a dataset first. <a href="/upload">Upload now →</a></p></div>{% endif %}
+                </div>
+                {% if dataset_info %}
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-image"></i> <span data-i18n="reports.dlViz">Download Visualization</span></div>
+                    <p style="color:var(--text-secondary);font-size:13px;margin-bottom:6px;" data-i18n="reports.dlVizDesc">Select one, several, or all visualizations, choose a format, then download.</p>
+                    <div class="viz-pick-grid" id="vizPickGrid">
+                        <div class="empty-state" style="padding:18px;"><i class="fa-solid fa-spinner fa-spin"></i><p>Memuat daftar visualisasi…</p></div>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-bottom:14px;">
+                        <button class="vf-pill" onclick="selectAllViz(true)" data-i18n="reports.selectAll"><i class="fa-solid fa-check-double"></i> Select All</button>
+                        <button class="vf-pill" onclick="selectAllViz(false)" data-i18n="reports.clearAll"><i class="fa-solid fa-xmark"></i> Clear</button>
+                    </div>
+                    <div class="viz-fmt-row">
+                        <span class="vf-label" data-i18n="reports.format">Format</span>
+                        <div class="viz-fmt-pills">
+                            <button class="vf-pill active" onclick="setVizFmt('png',this)">PNG</button>
+                            <button class="vf-pill" onclick="setVizFmt('jpg',this)">JPG</button>
+                            <button class="vf-pill" onclick="setVizFmt('svg',this)">SVG</button>
+                            <button class="vf-pill" onclick="setVizFmt('pdf',this)">PDF</button>
+                        </div>
+                    </div>
+                    <button class="report-btn" onclick="downloadSelectedViz()"><i class="fa-solid fa-download"></i> <span data-i18n="reports.dlSelected">Download Selected Visualization</span></button>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 11. DOWNLOAD -->
+            <div id="download-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="page.download">Download</h1><p data-i18n="download.subtitle">Export the original and cleaned dataset in multiple formats</p></div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-download"></i> <span data-i18n="download.options">Export Options</span></div>
+                    {% if dataset_info %}
+                    {% set ofmt = (dataset_info.original_format or dataset_info.filetype or 'CSV')|upper %}
+                    <div class="dl-orig-banner" style="display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:18px;">
+                        <i class="fa-solid fa-file-arrow-up" style="font-size:20px;color:var(--primary);"></i>
+                        <div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-secondary);font-weight:700;" data-i18n="download.originalFormat">Original Format</div>
+                        <div style="font-size:16px;font-weight:800;color:var(--text);">{{ ofmt }}</div></div>
+                        <div style="flex:1;"></div>
+                        <span style="font-size:12px;color:var(--text-secondary);" data-i18n="download.formatHint">Cleaned export is offered in your original format first.</span>
+                    </div>
+                    <div class="dl-grid">
+                        <a class="dl-card" href="/download/original"><i class="fa-solid fa-file-arrow-down" style="color:#64748b;"></i><h4><span data-i18n="download.original">Original</span> ({{ ofmt }})</h4><p data-i18n="download.originalDesc">The dataset as uploaded</p></a>
+                        {% if ofmt in ['XLSX','XLS','XLSM'] %}
+                        <a class="dl-card" href="/download/format/xlsx"><i class="fa-solid fa-file-excel" style="color:#16a34a;"></i><h4>Excel (XLSX)</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        <a class="dl-card" href="/download/format/csv"><i class="fa-solid fa-file-csv" style="color:#22c55e;"></i><h4>CSV</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        {% elif ofmt in ['TXT','TSV','DAT'] %}
+                        <a class="dl-card" href="/download/format/txt"><i class="fa-solid fa-file-lines" style="color:#3b82f6;"></i><h4>TXT</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        <a class="dl-card" href="/download/format/csv"><i class="fa-solid fa-file-csv" style="color:#22c55e;"></i><h4>CSV</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        <a class="dl-card" href="/download/format/xlsx"><i class="fa-solid fa-file-excel" style="color:#16a34a;"></i><h4>Excel (XLSX)</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        {% else %}
+                        <a class="dl-card" href="/download/format/csv"><i class="fa-solid fa-file-csv" style="color:#22c55e;"></i><h4>CSV</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        <a class="dl-card" href="/download/format/xlsx"><i class="fa-solid fa-file-excel" style="color:#16a34a;"></i><h4>Excel (XLSX)</h4><p data-i18n="download.cleanedDesc">After cleaning operations</p></a>
+                        {% endif %}
+                        <a class="dl-card" href="/download/json"><i class="fa-solid fa-file-code" style="color:#f59e0b;"></i><h4>JSON</h4><p data-i18n="download.jsonDesc">Records format</p></a>
+                        <a class="dl-card" href="/download/html"><i class="fa-solid fa-file-code" style="color:#3b82f6;"></i><h4>HTML Dashboard</h4><p data-i18n="download.htmlDesc">Info · stats · charts · insights</p></a>
+                    </div>
+                    {% else %}<div class="empty-state"><i class="fa-solid fa-download"></i><h3 data-i18n="download.nothing">Nothing to Download</h3><p data-i18n="download.uploadFirst">Upload a dataset first. <a href="/upload">Upload now →</a></p></div>{% endif %}
+                </div>
+            </div>
+
+            <!-- 12. ABOUT US / TENTANG KAMI -->
+            <div id="about-page" class="page-content">
+                <div class="page-header">
+                    <h1>About Us</h1>
+                    <p>Project description, academic information, and the team behind Auto EDA Insight Dashboard</p>
+                </div>
+
+                <!-- ===== 1. PROJECT DESCRIPTION ===== -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-circle-info"></i> <span>Project Description</span></div>
+                    <div class="about-desc-grid">
+                        <div class="about-desc-item">
+                            <span class="about-desc-label"><i class="fa-solid fa-diagram-project"></i> Project Name</span>
+                            <strong class="about-desc-value">Auto EDA Insight Dashboard</strong>
+                        </div>
+                        <div class="about-desc-item">
+                            <span class="about-desc-label"><i class="fa-solid fa-bullseye"></i> Project Purpose</span>
+                            <p class="about-desc-text">To help users perform Exploratory Data Analysis (EDA) automatically, interactively, and in a user-friendly way — covering dataset upload, data cleaning, descriptive statistics, interactive visualizations, automatic insights, and report export.</p>
+                        </div>
+                        <div class="about-desc-item">
+                            <span class="about-desc-label"><i class="fa-solid fa-layer-group"></i> Auto EDA System Summary</span>
+                            <p class="about-desc-text">Auto EDA Insight Dashboard is a web-based data analysis platform built with Python, Flask, Pandas, and Plotly. The system reads a dataset, automatically analyzes its structure and quality, generates statistics and visualizations, and produces ready-to-present insights and reports — all from a single dashboard.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== ACADEMIC INFORMATION ===== -->
+                <div class="panel about-academic">
+                    <div class="panel-title"><i class="fa-solid fa-graduation-cap"></i> <span>Academic Information</span></div>
+                    <div class="about-acad-grid">
+                        <div class="about-acad-card"><i class="fa-solid fa-diagram-project"></i><span class="aac-label">Program</span><strong class="aac-value">Auto EDA Insight Dashboard</strong></div>
+                        <div class="about-acad-card"><i class="fa-solid fa-file-pen"></i><span class="aac-label">Type</span><strong class="aac-value">Final Semester Exam (UAS) — Semester 2</strong></div>
+                        <div class="about-acad-card"><i class="fa-solid fa-book"></i><span class="aac-label">Course</span><strong class="aac-value">Data Science Programming 1</strong></div>
+                        <div class="about-acad-card"><i class="fa-solid fa-chalkboard-user"></i><span class="aac-label">Lecturer</span><strong class="aac-value">Mr. Bakti Siregar, M.Sc.</strong></div>
+                        <div class="about-acad-card"><i class="fa-solid fa-building-columns"></i><span class="aac-label">Institution</span><strong class="aac-value">Institut Teknologi Sains Bandung (ITSB)</strong></div>
+                        <div class="about-acad-card"><i class="fa-solid fa-graduation-cap"></i><span class="aac-label">Study Program</span><strong class="aac-value">Data Science</strong></div>
+                    </div>
+                    <p class="about-acad-note">This Auto EDA Insight Dashboard project was developed as part of the Final Semester Exam (UAS) assignment for Semester 2 in the Data Science Programming 1 course, taught by Mr. Bakti in the Data Science Study Program, Institut Teknologi Sains Bandung (ITSB). The system is designed to help users perform Exploratory Data Analysis (EDA) automatically, interactively, and in a user-friendly way.</p>
+                </div>
+
+                <!-- ===== 2. GROUP PHOTO (LARGE) ===== -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-people-group"></i> <span>Group Photo</span></div>
+                    <div class="about-group-photo">
+                        <img src="{{ url_for('static', filename='images/kelompok.jpg') }}" alt="Group Photo"
+                            onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                        <div class="about-group-fallback" style="display:none;">
+                            <i class="fa-solid fa-people-group"></i>
+                            <span>Group Photo</span>
+                            <small>Place the file at <code>static/images/kelompok.jpg</code></small>
+                        </div>
+                    </div>
+                    <div class="about-group-caption"><i class="fa-solid fa-users"></i> Kelompok 5</div>
+                </div>
+
+                <!-- ===== 3. GROUP MEMBERS ===== -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-users"></i> <span>Group Members</span></div>
+                    <div class="about-members-grid">
+                        <div class="about-member-card">
+                            <img src="{{ url_for('static', filename='images/rizki.jpeg') }}" alt="Ahmad Rizki Mubarak"
+                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="about-member-avatar" style="display:none;">AR</div>
+                            <h4>Ahmad Rizki Mubarak</h4>
+                            <p class="about-member-nim"><i class="fa-solid fa-id-card"></i> 52250036</p>
+                            <div class="about-member-socials">
+                                <a class="about-social linkedin" href="https://www.linkedin.com/in/mubarak-050807arm/" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i> LinkedIn</a>
+                                <a class="about-social github" href="https://github.com/TouyaIky/" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fa-brands fa-github"></i> GitHub</a>
+                            </div>
+                        </div>
+                        <div class="about-member-card">
+                            <img src="{{ url_for('static', filename='images/fitrah.jpeg') }}" alt="M. Fitrah Aidil Harahap"
+                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="about-member-avatar" style="display:none;">MF</div>
+                            <h4>M. Fitrah Aidil Harahap</h4>
+                            <p class="about-member-nim"><i class="fa-solid fa-id-card"></i> 52250031</p>
+                            <div class="about-member-socials">
+                                <a class="about-social linkedin" href="https://www.linkedin.com/in/muhammad-fitrah-aidil-harahap-b7950438a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i> LinkedIn</a>
+                                <a class="about-social github" href="https://github.com/aidilharhap11" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fa-brands fa-github"></i> GitHub</a>
+                            </div>
+                        </div>
+                        <div class="about-member-card">
+                            <img src="{{ url_for('static', filename='images/risky.jpeg') }}" alt="Risky Nurhidayah"
+                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="about-member-avatar" style="display:none;">RN</div>
+                            <h4>Risky Nurhidayah</h4>
+                            <p class="about-member-nim"><i class="fa-solid fa-id-card"></i> 52250030</p>
+                            <div class="about-member-socials">
+                                <a class="about-social linkedin" href="https://id.linkedin.com/in/risky-nurhidayah-94948838a" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i> LinkedIn</a>
+                                <a class="about-social github" href="https://github.com/riskynurhidayahttttt-debug" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fa-brands fa-github"></i> GitHub</a>
+                            </div>
+                        </div>
+                        <div class="about-member-card">
+                            <img src="{{ url_for('static', filename='images/safina.jpeg') }}" alt="Safina Zahra"
+                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="about-member-avatar" style="display:none;">SZ</div>
+                            <h4>Safina Zahra</h4>
+                            <p class="about-member-nim"><i class="fa-solid fa-id-card"></i> 52250033</p>
+                            <div class="about-member-socials">
+                                <a class="about-social linkedin" href="https://www.linkedin.com/in/safina-zahra" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i> LinkedIn</a>
+                                <a class="about-social github" href="https://github.com/safinazhro" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fa-brands fa-github"></i> GitHub</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== REVISI 27 — KONTAK TIM ===== -->
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-envelope"></i> <span>Kontak Tim</span></div>
+                    <div class="team-contact">
+                        <div class="team-contact-icon"><i class="fa-solid fa-at"></i></div>
+                        <div class="team-contact-meta">
+                            <span class="team-contact-label">Email Tim</span>
+                            <strong class="team-contact-email" id="teamEmail">kelompok7statistikauts@gmail.com</strong>
+                        </div>
+                        <div class="team-contact-actions">
+                            <button type="button" class="tc-btn tc-copy" id="copyEmailBtn" onclick="copyTeamEmail()" title="Salin email">
+                                <i class="fa-solid fa-copy"></i> <span>Copy Email</span>
+                            </button>
+                            <a class="tc-btn tc-send" href="mailto:kelompok7statistikauts@gmail.com" title="Kirim email">
+                                <i class="fa-solid fa-paper-plane"></i> <span>Kirim Email</span>
+                            </a>
+                        </div>
+                    </div>
+                    <p class="team-contact-note">Hubungi tim pengembang untuk pertanyaan, masukan, atau keperluan akademik terkait Auto EDA Insight Dashboard.</p>
+                </div>
+
+                <!-- ===== 4. FEEDBACK / KRITIK & SARAN (PERBAIKAN 9 — EmailJS) ===== -->
+                <div class="panel about-feedback">
+                    <div class="panel-title"><i class="fa-solid fa-comment-dots"></i> <span>Kritik &amp; Saran</span></div>
+                    <div class="about-feedback-body">
+                        <p class="about-feedback-desc">Kami sangat menghargai kritik dan saran Anda untuk membantu meningkatkan Auto EDA Insight Dashboard. Masukan Anda akan langsung dikirim ke inbox tim kami.</p>
+                        <form id="feedbackForm" class="feedback-form" onsubmit="return sendFeedback(event)">
+                            <div class="feedback-row">
+                                <div class="feedback-field">
+                                    <label>Nama</label>
+                                    <input type="text" id="fb-name" name="from_name" placeholder="Nama Anda" required>
+                                </div>
+                                <div class="feedback-field">
+                                    <label>Email</label>
+                                    <input type="email" id="fb-email" name="from_email" placeholder="email@contoh.com" required>
+                                </div>
+                            </div>
+                            <div class="feedback-field">
+                                <label>Pesan</label>
+                                <textarea id="fb-message" name="message" rows="5" placeholder="Tulis kritik atau saran Anda di sini…" required></textarea>
+                            </div>
+                            <div id="fb-status" class="feedback-status" style="display:none;"></div>
+                            <button type="submit" id="fb-submit" class="feedback-btn">
+                                <i class="fa-solid fa-paper-plane"></i> <span id="fb-btn-text">Kirim</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PERBAIKAN 1 — SETTINGS PANEL (di dalam SPA dashboard, bukan halaman terpisah) -->
+            <style>
+                #settings-page .set-tabs{display:flex;gap:8px;margin-bottom:22px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+                #settings-page .set-tab{padding:12px 20px;cursor:pointer;font-weight:600;font-size:14px;color:var(--text-secondary);border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;transition:.15s;}
+                #settings-page .set-tab:hover{color:var(--text);}
+                #settings-page .set-tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+                #settings-page .set-tab.set-tab-danger{color:#f87171;}
+                #settings-page .set-tab.set-tab-danger:hover{color:#ef4444;}
+                #settings-page .set-tab.set-tab-danger.active{color:#ef4444;border-bottom-color:#ef4444;}
+                #settings-page .set-panel{display:none;}
+                #settings-page .set-panel.active{display:block;}
+                #settings-page .field{margin-bottom:18px;}
+                #settings-page .field label{display:block;font-size:13px;font-weight:600;margin-bottom:7px;color:var(--text);}
+                #settings-page .field input,#settings-page .field select{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;outline:none;}
+                #settings-page .field input:focus,#settings-page .field select:focus{border-color:var(--primary);}
+                #settings-page .avatar-row{display:flex;align-items:center;gap:18px;margin-bottom:22px;flex-wrap:wrap;}
+                #settings-page .avatar-lg{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--primary);}
+                #settings-page .avatar-default{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary);color:#fff;font-size:34px;font-weight:700;}
+                #settings-page .set-btn{background:var(--primary);color:#fff;border:none;padding:12px 22px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;}
+                #settings-page .set-btn:hover{background:var(--primary-hover,#2563eb);}
+                #settings-page .set-flash{padding:12px 16px;border-radius:10px;margin-bottom:18px;font-size:14px;}
+                #settings-page .set-flash.success{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.35);}
+                #settings-page .set-flash.error{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35);}
+            </style>
+            <div id="settings-page" class="page-content">
+                <div class="page-header"><h1 data-i18n="settings.title">Settings</h1><p data-i18n="settings.subtitle">Manage your profile, security, and preferences</p></div>
+
+                <!-- flash dari redirect non-AJAX (?settings=1) -->
+                <div id="settings-flash">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                      {% for category, msg in messages %}
+                        <div class="set-flash {{ category }}">{{ msg }}</div>
+                      {% endfor %}
+                    {% endwith %}
+                </div>
+
+                <div class="set-tabs">
+                    <button type="button" class="set-tab active" data-set-tab="set-profile" onclick="switchSettingsTab('set-profile', this)"><i class="fa-solid fa-user"></i> <span data-i18n="settings.tabProfile">Profile</span></button>
+                    <button type="button" class="set-tab" data-set-tab="set-security" onclick="switchSettingsTab('set-security', this)"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="settings.tabSecurity">Security</span></button>
+                    <button type="button" class="set-tab" data-set-tab="set-preferences" onclick="switchSettingsTab('set-preferences', this)"><i class="fa-solid fa-sliders"></i> <span data-i18n="settings.tabPreferences">Preferences</span></button>
+                    <button type="button" class="set-tab set-tab-danger" data-set-tab="set-delete-account" onclick="switchSettingsTab('set-delete-account', this)"><i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.tabDeleteAccount">Hapus Akun</span></button>
+                </div>
+
+                <!-- PROFILE -->
+                <div id="set-profile" class="set-panel active">
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-id-card"></i> <span data-i18n="settings.profileInfo">Profile Information</span></div>
+                        <form action="/profile/update" method="POST" enctype="multipart/form-data" data-settings-form="1">
+                            <div class="avatar-row">
+                                {% if user and user.photo %}
+                                    <img class="avatar-lg" src="{{ url_for('static', filename='uploads/avatars/' ~ user.photo) }}" alt="avatar">
+                                {% else %}
+                                    <div class="avatar-default">{{ (user.full_name[0] if user and user.full_name else 'U')|upper }}</div>
+                                {% endif %}
+                                <div>
+                                    <label data-i18n="settings.photo">Profile Photo</label>
+                                    <input type="file" name="photo" accept="image/*">
+                                    <p style="font-size:12px;color:var(--text-secondary);margin-top:6px;" data-i18n="settings.photoHint">PNG / JPG. Shown on the topbar after upload.</p>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label data-i18n="settings.fullName">Full Name</label>
+                                <input type="text" name="full_name" value="{{ user.full_name if user else '' }}" required>
+                            </div>
+                            <div class="field">
+                                <label data-i18n="settings.email">Email</label>
+                                <input type="email" name="email" value="{{ user.email if user else '' }}" required>
+                            </div>
+                            <button class="set-btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="settings.saveProfile">Save Profile</span></button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- SECURITY -->
+                <div id="set-security" class="set-panel">
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-lock"></i> <span data-i18n="settings.changePassword">Change Password</span></div>
+                        <form action="/security/password" method="POST" data-settings-form="1">
+                            <div class="field"><label data-i18n="settings.currentPassword">Current Password</label><input type="password" name="current_password" required></div>
+                            <div class="field"><label data-i18n="settings.newPassword">New Password</label><input type="password" name="new_password" minlength="4" required></div>
+                            <button class="set-btn" type="submit"><i class="fa-solid fa-key"></i> <span data-i18n="settings.updatePassword">Update Password</span></button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- PREFERENCES -->
+                <div id="set-preferences" class="set-panel">
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-language"></i> <span data-i18n="settings.language">Language</span></div>
+                        <div class="field">
+                            <label data-i18n="settings.displayLanguage">Display Language</label>
+                            <select id="setLangSelect">
+                                <option value="id">Bahasa Indonesia</option>
+                                <option value="en">English</option>
+                            </select>
+                            <p style="font-size:12px;color:var(--text-secondary);margin-top:8px;" data-i18n="settings.languageHint">Language changes apply instantly and are saved in your browser.</p>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-title"><i class="fa-solid fa-palette"></i> <span data-i18n="settings.appearance">Appearance</span></div>
+                        <form action="/preferences" method="POST" data-settings-form="1">
+                            <div class="field">
+                                <label data-i18n="settings.defaultTheme">Default Theme</label>
+                                <select name="theme" id="setThemeSelect">
+                                    <option value="dark" {% if user and user.theme == 'dark' %}selected{% endif %} data-i18n="settings.dark">Dark</option>
+                                    <option value="light" {% if user and user.theme == 'light' %}selected{% endif %} data-i18n="settings.light">Light</option>
+                                </select>
+                            </div>
+                            <button class="set-btn" type="submit"><i class="fa-solid fa-check"></i> <span data-i18n="settings.savePreferences">Save Preferences</span></button>
+                        </form>
+                    </div>
+                </div>
+                <!-- HAPUS AKUN -->
+                <div id="set-delete-account" class="set-panel">
+                    <div class="panel" style="border:2px solid #ef4444 !important;">
+                        <div class="panel-title" style="color:#ef4444;"><i class="fa-solid fa-triangle-exclamation" style="background:rgba(239,68,68,.15);color:#ef4444;"></i> <span data-i18n="settings.deleteAccountTitle">Hapus Akun Permanen</span></div>
+                        <div style="padding:4px 0 8px;">
+                            <div style="display:flex;align-items:flex-start;gap:16px;padding:16px;background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.22);border-radius:12px;margin-bottom:20px;">
+                                <i class="fa-solid fa-circle-exclamation" style="font-size:26px;color:#ef4444;flex-shrink:0;margin-top:2px;"></i>
+                                <div>
+                                    <p style="font-weight:700;font-size:14px;color:#ef4444;margin:0 0 5px;" data-i18n="settings.deleteWarningTitle">Tindakan ini tidak dapat dibatalkan.</p>
+                                    <p style="font-size:13px;color:var(--text-secondary);margin:0;" data-i18n="settings.deleteWarningDesc">Seluruh data akun akan dihapus secara permanen dari sistem, termasuk profil, riwayat dataset, log aktivitas, dan semua data terkait.</p>
+                                </div>
+                            </div>
+                            <ul style="font-size:13px;color:var(--text-secondary);padding-left:20px;margin:0 0 20px;line-height:1.8;">
+                                <li data-i18n="settings.deleteItem1">Profil dan informasi akun</li>
+                                <li data-i18n="settings.deleteItem2">Riwayat dataset yang diunggah</li>
+                                <li data-i18n="settings.deleteItem3">Log aktivitas dan notifikasi</li>
+                                <li data-i18n="settings.deleteItem4">Semua pengaturan dan preferensi</li>
+                            </ul>
+                            <button type="button" onclick="openDashDeleteModal()" style="background:#ef4444;border:none;padding:13px 26px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:9px;color:#fff;transition:.15s;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">
+                                <i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.deleteBtn">Hapus Akun Saya</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DELETE ACCOUNT MODAL (inside dashboard SPA) -->
+            <div id="dashDeleteModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;" onclick="if(event.target===this)closeDashDeleteModal()">
+                <div style="background:var(--card,#1e293b);border:2px solid #ef4444;border-radius:18px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 24px 64px rgba(239,68,68,.25);" onclick="event.stopPropagation()">
+                    <!-- Modal Header -->
+                    <div style="background:rgba(239,68,68,.11);border-bottom:1px solid rgba(239,68,68,.22);padding:20px 24px;display:flex;align-items:center;gap:14px;">
+                        <div style="width:42px;height:42px;border-radius:12px;background:rgba(239,68,68,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-triangle-exclamation" style="font-size:19px;color:#ef4444;"></i>
+                        </div>
+                        <div style="flex:1;">
+                            <h3 style="margin:0;font-size:16px;font-weight:800;color:#ef4444;" data-i18n="settings.modalTitle">Hapus Akun Permanen</h3>
+                            <p style="margin:0;font-size:12px;color:var(--text-secondary);" data-i18n="settings.modalSubtitle">Konfirmasi identitas Anda untuk melanjutkan</p>
+                        </div>
+                        <button onclick="closeDashDeleteModal()" style="background:none;border:none;color:var(--text-secondary);font-size:20px;cursor:pointer;line-height:1;padding:4px;">&times;</button>
+                    </div>
+                    <!-- Modal Body -->
+                    <div style="padding:22px 24px;">
+                        <div style="background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.20);border-radius:10px;padding:13px 15px;margin-bottom:18px;">
+                            <p style="margin:0;font-size:13px;color:var(--text);font-weight:600;" data-i18n="settings.modalWarning">Tindakan ini tidak dapat dibatalkan. Seluruh data akun akan dihapus secara permanen dari sistem.</p>
+                        </div>
+                        <div style="margin-bottom:18px;">
+                            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text);" data-i18n="settings.modalPasswordLabel">Masukkan Password Saat Ini</label>
+                            <div style="position:relative;">
+                                <input type="password" id="dashDeletePwInput" placeholder="••••••••"
+                                    style="width:100%;padding:12px 44px 12px 14px;border-radius:10px;border:1.5px solid rgba(239,68,68,.35);background:var(--card2,#0f172a);color:var(--text);font-size:14px;outline:none;box-sizing:border-box;transition:.2s;"
+                                    oninput="document.getElementById('dashDeleteErrMsg').style.display='none'"
+                                    onkeydown="if(event.key==='Enter')confirmDashDelete()">
+                                <button type="button" onclick="toggleDashDeletePw()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-secondary);cursor:pointer;padding:0;font-size:15px;" id="dashDeletePwEye"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <div id="dashDeleteErrMsg" style="display:none;margin-top:7px;font-size:12px;color:#ef4444;font-weight:600;"></div>
+                        </div>
+                        <div style="display:flex;gap:10px;">
+                            <button onclick="closeDashDeleteModal()" style="flex:1;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--card2,#0f172a);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;transition:.15s;" data-i18n="settings.modalCancelBtn">Batal</button>
+                            <button onclick="confirmDashDelete()" id="dashDeleteConfirmBtn" style="flex:1;padding:12px;border-radius:10px;border:none;background:#ef4444;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:8px;">
+                                <i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.modalConfirmBtn">Hapus Akun</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<!-- CHART EXPAND MODAL -->
+<div class="modal-overlay" id="chartExpandModal" role="dialog" aria-modal="true" onclick="closeChartModal(event)">
+    <div class="modal-box" style="width:min(960px,94vw);height:min(680px,90vh);" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3 id="chartExpandTitle"><i class="fa-solid fa-chart-column" id="chartExpandIcon" style="color:var(--primary);margin-right:8px;"></i><span id="chartExpandTitleText">Chart</span></h3>
+            <button class="modal-close" onclick="closeChartModal()" title="Tutup (Esc)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" style="padding:18px 24px;">
+            <div id="chartExpandContainer" style="width:100%;height:100%;min-height:520px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- FULL DATASET MODAL (overlay — never leaves the dashboard) -->
+<div class="modal-overlay" id="datasetModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3><i class="fa-solid fa-table-list"></i> Full Dataset
+                <span class="mh-sub" id="datasetModalSub"></span>
+            </h3>
+            <button class="modal-close" onclick="closeDatasetModal()" title="Close (Esc)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" id="datasetModalBody">
+            <div class="modal-loading"><i class="fa-solid fa-spinner fa-spin"></i><span>Loading dataset…</span></div>
+        </div>
+        <div class="modal-foot">
+            <span id="datasetModalCount">Search, sort and paginate without leaving the dashboard.</span>
+            <span style="opacity:.8;">Export buttons above the table · Press <strong>Esc</strong> to close</span>
+        </div>
+    </div>
+</div>
+
+<!-- REVISI 2 — Interactive Data Cleaning detail modal -->
+<div class="modal-overlay" id="cleanDetailModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeCleanModal()">
+    <div class="modal-box" id="cleanDetailBox" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3 id="cleanDetailTitle"><i class="fa-solid fa-broom"></i> Data Cleaning</h3>
+            <button class="modal-close" onclick="closeCleanModal()" title="Close (Esc)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" id="cleanDetailBody"></div>
+    </div>
+</div>
+
+<!-- PERBAIKAN 1 — UPLOAD DATASET MODAL (tetap di dalam dashboard) -->
+<div class="modal-overlay" id="uploadModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeUploadModal()">
+    <div class="modal-box" id="uploadModalBox" style="width:min(960px,96vw);height:auto;max-height:92vh;" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload Dataset</h3>
+            <button class="modal-close" onclick="closeUploadModal()" title="Tutup (Esc)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+            <form id="modalUploadForm" action="/upload_dataset" method="POST" enctype="multipart/form-data">
+                <label for="modalDataset" class="um-box" id="modalUploadBox">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <h2>Pilih Dataset</h2>
+                    <p>Klik di sini atau seret &amp; lepas berkas Anda ke area ini</p>
+                    <input type="file" id="modalDataset" name="dataset" accept=".csv,.xlsx,.xls,.txt" required>
+                </label>
+
+                <div id="modalFileInfo" class="um-file-info">
+                    <div class="um-fi-icon"><i class="fa-solid fa-file-lines"></i></div>
+                    <div class="um-fi-meta">
+                        <h3 id="modalFileName">Belum ada berkas</h3>
+                        <p id="modalFileMeta">Belum ada berkas dipilih</p>
+                    </div>
+                    <button type="button" class="um-fi-clear" id="modalFileClear" title="Hapus pilihan"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+
+                <div class="um-badges">
+                    <div class="um-badge"><i class="fa-solid fa-file-csv"></i> CSV</div>
+                    <div class="um-badge"><i class="fa-solid fa-file-excel"></i> XLSX</div>
+                    <div class="um-badge"><i class="fa-solid fa-file-excel"></i> XLS</div>
+                    <div class="um-badge"><i class="fa-solid fa-file-lines"></i> TXT</div>
+                </div>
+
+                <div class="um-progress" id="modalProgress">
+                    <div class="um-progress-track"><div class="um-progress-fill" id="modalProgressFill"></div></div>
+                    <div class="um-progress-meta"><span id="modalProgressTitle">Mengunggah…</span><span id="modalProgressPct">0%</span></div>
+                </div>
+
+                <div class="um-actions">
+                    <button type="button" class="primary-btn um-cancel" onclick="closeUploadModal()">Batal</button>
+                    <button type="submit" class="primary-btn um-submit" id="modalSubmitBtn" disabled><i class="fa-solid fa-upload"></i> Upload Dataset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- PERBAIKAN 5 — Floating Help button + panduan penggunaan -->
+<!-- PERBAIKAN 3 — helpFab di bottom:24px, backToTop di bottom:100px (tidak overlap) -->
+<button id="helpFab" onclick="openHelpModal()" title="Panduan Penggunaan" aria-label="Panduan Penggunaan">
+    <i class="fa-solid fa-circle-question"></i>
+</button>
+
+<div class="modal-overlay" id="helpModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeHelpModal()">
+    <div class="modal-box" style="width:min(680px,96vw);height:auto;max-height:90vh;" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3><i class="fa-solid fa-circle-question"></i> <span data-i18n="help.title">Auto EDA Dashboard User Guide</span></h3>
+            <button class="modal-close" onclick="closeHelpModal()" title="Tutup (Esc)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" style="padding:22px 26px;overflow-y:auto;">
+            <h4 style="font-size:14px;margin-bottom:12px;color:var(--text);" data-i18n="help.steps">Steps:</h4>
+            <ol style="list-style:none;padding:0;margin:0 0 22px;display:flex;flex-direction:column;gap:12px;">
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">📤</span><div><b data-i18n="help.s1t">Upload Dataset</b> — <span data-i18n="help.s1d">click "Upload Data" in the sidebar, choose a CSV/XLSX/XLS/TXT file</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">👁️</span><div><b data-i18n="help.s2t">Preview Data</b> — <span data-i18n="help.s2d">view your dataset in the "Preview Data" tab</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">🧹</span><div><b data-i18n="help.s3t">Data Cleaning</b> — <span data-i18n="help.s3d">clean the data: remove duplicates, fill missing values, and more</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">📊</span><div><b data-i18n="help.s4t">Statistics</b> — <span data-i18n="help.s4d">view Numerical and Categorical Statistics</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">📈</span><div><b data-i18n="help.s5t">Visualization</b> — <span data-i18n="help.s5d">explore charts: Overview, Univariate, Bivariate, Multivariate, Time Series</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">💡</span><div><b data-i18n="help.s6t">Interpretation</b> — <span data-i18n="help.s6d">read automatic insights from your dataset</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">📄</span><div><b data-i18n="help.s7t">Reports</b> — <span data-i18n="help.s7d">generate a PDF report or export the HTML dashboard</span></div></li>
+                <li style="display:flex;gap:12px;align-items:flex-start;"><span style="font-size:18px;">💾</span><div><b data-i18n="help.s8t">Download</b> — <span data-i18n="help.s8d">download the cleaned dataset in the format you choose</span></div></li>
+            </ol>
+            <h4 style="font-size:14px;margin-bottom:10px;color:var(--text);" data-i18n="help.tips">Tips:</h4>
+            <ul style="margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px;line-height:1.8;">
+                <li data-i18n="help.tip1">Use Dataset History to reload a previous dataset</li>
+                <li data-i18n="help.tip2">Click a visualization thumbnail to enlarge the chart</li>
+                <li data-i18n="help.tip3">Dark mode is available via the 🌙 button in the topbar</li>
+                <li data-i18n="help.tip4">Switch language (ID/EN) via the language button in the topbar</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+<!-- PERBAIKAN 3 — pdfmake agar tombol export PDF pada DataTable berfungsi -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script>
+window.SEARCH_INSIGHTS = {{ insights|tojson }};
+window.HAS_DATA = {{ 'true' if dataset_info else 'false' }};
+window.DATASET_FILENAME = {{ (dataset_info.filename if dataset_info else '')|tojson }};
+/* PERBAIKAN 11 — statistik numerik (skewness/is_normal) untuk Auto Best Method */
+window.NUM_STATS = {{ numerical_stats|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<!-- PERBAIKAN 9 — EmailJS untuk form Kritik & Saran -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="{{ url_for('static', filename='js/cleaning.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+<script>
+window.DT = {};
+$(document).ready(function(){
+    if ($('#preview-table tbody tr').length > 0) window.DT.preview = $('#preview-table').DataTable({pageLength:10, scrollX:true, autoWidth:false});
+    if ($('#numerical-table tbody tr').length > 0) window.DT.numerical = $('#numerical-table').DataTable({pageLength:25, scrollX:true, autoWidth:false});
+    if ($('#categorical-table tbody tr').length > 0) window.DT.categorical = $('#categorical-table').DataTable({pageLength:25, scrollX:true, autoWidth:false});
+    // Fix the classic "headers misaligned because table was hidden" bug
+    window.adjustTables = function(){
+        Object.values(window.DT).forEach(function(t){ try { t.columns.adjust(); } catch(e){} });
+    };
+    setTimeout(window.adjustTables, 200);
+    if (window.HAS_DATA) initCharts();
+    initSearch();
+    initNotifications();
+    if (window.HAS_DATA) setTimeout(initDashThumbnails, 600);
+    handleUploadSuccess();
+    if (typeof window.countUpKpis === 'function') setTimeout(window.countUpKpis, 250);
+    if (typeof window.finishPageLoad === 'function') setTimeout(window.finishPageLoad, window.HAS_DATA ? 700 : 150);
+});
+
+/* ── REVISI 21 — KPI count-up animation (dashboard cards) ───────────── */
+window.countUpKpis = function(){
+    var els = document.querySelectorAll('#dashboard-page .cards-6 .kpi-value');
+    els.forEach(function(el){
+        var raw = (el.textContent || '').trim().replace(/,/g,'');
+        if (!/^\d+$/.test(raw)) return;            // only animate plain integers
+        var target = parseInt(raw, 10);
+        if (!isFinite(target) || target <= 0) return;
+        var dur = 900, start = null;
+        el.setAttribute('data-counting','1');
+        function step(ts){
+            if (start === null) start = ts;
+            var p = Math.min(1, (ts - start) / dur);
+            var eased = 1 - Math.pow(1 - p, 3);     // ease-out cubic
+            el.textContent = Math.round(target * eased).toLocaleString();
+            if (p < 1) requestAnimationFrame(step);
+            else { el.textContent = target.toLocaleString(); el.removeAttribute('data-counting'); }
+        }
+        requestAnimationFrame(step);
+    });
+};
+
+/* ── Upload success → top-right toast + bell notification ───────────── */
+function handleUploadSuccess(){
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has('uploaded')) return;
+
+    var fname = (window.DATASET_FILENAME || 'Dataset').toString();
+
+    // 1) Floating toast in the top-right corner
+    if (typeof toast === 'function') {
+        setTimeout(function(){
+            toast('<strong>Upload berhasil!</strong><br><span style="font-size:12.5px;opacity:.85;">' + fname + ' siap dianalisis.</span>', true, 1800);
+        }, 350);
+    }
+
+    // 2) Push a fresh entry to the notification center (REVISI 20)
+    if (typeof window.pushNotif === 'function') {
+        window.pushNotif('Dataset uploaded successfully', fname + ' is ready for analysis.', 'upload', 'dashboard-page');
+    }
+
+    // 3) Clean the ?uploaded flag from the URL (no reload)
+    try {
+        params.delete('uploaded');
+        var clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+        window.history.replaceState({}, '', clean);
+    } catch(e){}
+}
+
+/* ── REVISI 20 — Notifications for PDF report & dataset export ───────── */
+document.addEventListener('click', function (ev) {
+    var a = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a || typeof window.pushNotif !== 'function') return;
+    var href = a.getAttribute('href') || '';
+
+    if (href.indexOf('/report/generate') === 0) {
+        window.pushNotif('PDF Report generated successfully', 'Your full EDA report has been prepared for download.', 'report');
+        return;
+    }
+    if (href.indexOf('/download/html') === 0) {
+        window.pushNotif('Dataset exported successfully', 'HTML dashboard exported.', 'export');
+        return;
+    }
+    if (href.indexOf('/download/') === 0) {
+        var fmt = href.split('/').pop().toUpperCase();
+        window.pushNotif('Dataset exported successfully', 'Dataset exported as ' + fmt + '.', 'export');
+        return;
+    }
+});
+</script>
+<script>
+/* ============================================================
+   DASHBOARD VISUALIZATION THUMBNAILS + EXPAND MODAL
+   ============================================================ */
+window._dashThumbFns = {}; // id -> function that returns Plotly {data,layout}
+
+/* REVISI 46 — heuristik nama kolom identitas (selaras dengan backend report)
+   agar kolom ID/Key tidak dipakai sebagai visualisasi utama di dashboard. */
+function _isIdColumnName(name){
+    const n = String(name || '').trim().toLowerCase();
+    if (!n) return false;
+    const strong = [
+        /^id$/, /_id$/, /\sid$/, /customer.?id/, /record.?id/, /transaction.?id/,
+        /order.?id/, /user.?id/, /member.?id/, /account.?id/, /invoice.?id/,
+        /product.?id/, /row.?id/, /serial/, /\bsku\b/, /\buuid\b/, /\bguid\b/,
+        /primary.?key/, /unique.?id/, /identifier/, /postal.?code/, /\bzip\b/,
+        /\bnik\b/, /\bnip\b/, /\bnisn?\b/, /^unnamed/
+    ];
+    return strong.some(re => re.test(n));
+}
+function _analyticalCols(list){
+    const filtered = (list || []).filter(c => !_isIdColumnName(c));
+    return filtered.length ? filtered : (list || []); // jangan kosongkan total
+}
+
+async function initDashThumbnails() {
+    if (typeof Plotly === 'undefined') return;
+    window._dashThumbDrawn = {};
+
+    // Get column lists from API
+    let cols = {numeric:[], categorical:[]};
+    try {
+        const r = await fetch('/api/columns'); const d = await r.json();
+        cols.numeric = d.numeric || []; cols.categorical = d.categorical || [];
+    } catch(e) {}
+
+    // Kecualikan kolom identitas dari visualisasi utama (REVISI 46 item 8)
+    const nc = _analyticalCols(cols.numeric);
+    const cc = _analyticalCols(cols.categorical);
+
+    // ── Histogram (first numeric) ──────────────────────────────
+    if (nc.length) {
+        try {
+            const r = await fetch('/api/chart/univariate?col='+encodeURIComponent(nc[0]));
+            const d = await r.json();
+            if (d.values && d.values.length) {
+                const fig = {
+                    data:[{type:'histogram',x:d.values,nbinsx:20,
+                           marker:{color:'rgba(59,130,246,0.75)',line:{color:'rgba(59,130,246,1)',width:1}}}],
+                    layout:{title:{text:d.column||nc[0],font:{size:11}},
+                            xaxis:{title:''},yaxis:{title:''},
+                            paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            font:{size:9,color:'#64748b'},showlegend:false,
+                            margin:{l:30,r:8,t:28,b:24}}
+                };
+                _drawThumb('dt-hist', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── Boxplot (first numeric) ────────────────────────────────
+    if (nc.length) {
+        try {
+            const r = await fetch('/api/chart/univariate?col='+encodeURIComponent(nc[0]));
+            const d = await r.json();
+            if (d.values && d.values.length) {
+                const fig = {
+                    data:[{type:'box',y:d.values,name:d.column||nc[0],
+                           marker:{color:'rgba(139,92,246,0.8)'}}],
+                    layout:{paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            font:{size:9,color:'#64748b'},showlegend:false,
+                            margin:{l:30,r:8,t:18,b:18}}
+                };
+                _drawThumb('dt-box', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── Pie Chart (first categorical) ─────────────────────────
+    if (cc.length) {
+        try {
+            const r = await fetch('/api/chart/categorical?col='+encodeURIComponent(cc[0]));
+            const d = await r.json();
+            if (d.labels && d.labels.length) {
+                const fig = {
+                    data:[{type:'pie',labels:d.labels,values:d.values,
+                           hole:0,textinfo:'none',
+                           marker:{colors:['#3b82f6','#8b5cf6','#06b6d4','#f59e0b','#ef4444','#22c55e','#ec4899']}}],
+                    layout:{paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            showlegend:false,
+                            margin:{l:10,r:10,t:14,b:10}}
+                };
+                _drawThumb('dt-pie', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── Correlation Heatmap ────────────────────────────────────
+    if (nc.length > 1) {
+        try {
+            const r = await fetch('/api/chart/correlation'); const d = await r.json();
+            if (d.labels && d.labels.length) {
+                const fig = {
+                    data:[{type:'heatmap',z:d.matrix,x:d.labels,y:d.labels,
+                           colorscale:'RdBu',zmid:0,showscale:false,
+                           text:d.matrix.map(row=>row.map(v=>v!=null?v.toFixed(2):'')),
+                           hoverinfo:'text'}],
+                    layout:{paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            font:{size:8,color:'#64748b'},showlegend:false,
+                            xaxis:{tickangle:-30,tickfont:{size:8}},
+                            yaxis:{tickfont:{size:8}},
+                            margin:{l:40,r:8,t:14,b:40}}
+                };
+                _drawThumb('dt-heat', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── Scatter (first 2 numeric) ──────────────────────────────
+    if (nc.length >= 2) {
+        try {
+            const r = await fetch('/api/chart/bivariate?x='+encodeURIComponent(nc[0])+'&y='+encodeURIComponent(nc[1]));
+            const d = await r.json();
+            if (d.x && d.x.length) {
+                const fig = {
+                    data:[{type:'scatter',mode:'markers',x:d.x,y:d.y,
+                           marker:{color:'rgba(6,182,212,0.7)',size:5}}],
+                    layout:{xaxis:{title:d.xcol||nc[0],titlefont:{size:9}},
+                            yaxis:{title:d.ycol||nc[1],titlefont:{size:9}},
+                            paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            font:{size:9,color:'#64748b'},showlegend:false,
+                            margin:{l:36,r:8,t:14,b:30}}
+                };
+                _drawThumb('dt-scatter', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── Bar Chart (first categorical) ─────────────────────────
+    if (cc.length) {
+        try {
+            const r = await fetch('/api/chart/categorical?col='+encodeURIComponent(cc[0]));
+            const d = await r.json();
+            if (d.labels && d.labels.length) {
+                const fig = {
+                    data:[{type:'bar',x:d.labels,y:d.values,
+                           marker:{color:'rgba(34,197,94,0.75)',line:{color:'rgba(22,163,74,1)',width:1}}}],
+                    layout:{paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+                            font:{size:9,color:'#64748b'},showlegend:false,
+                            xaxis:{tickangle:-30,tickfont:{size:8}},
+                            margin:{l:30,r:8,t:14,b:40}}
+                };
+                _drawThumb('dt-bar', fig);
+            }
+        } catch(e){}
+    }
+
+    // ── REVISI 46: sembunyikan kartu thumbnail yang kosong ───────
+    // Tidak boleh ada card kosong. Jika sebuah jenis visualisasi tidak dapat
+    // dibuat dari dataset (mis. tidak ada kolom kategorikal → pie/bar), kartunya
+    // disembunyikan sehingga dashboard selalu terlihat penuh & profesional.
+    _finalizeDashThumbnails();
+}
+
+function _finalizeDashThumbnails() {
+    const ids = ['dt-hist','dt-box','dt-pie','dt-heat','dt-scatter','dt-bar'];
+    const drawn = window._dashThumbDrawn || {};
+    let visible = 0;
+    ids.forEach(function(id){
+        const el = document.getElementById(id);
+        if (!el) return;
+        const card = el.closest('.dash-thumb-card');
+        if (!card) return;
+        if (drawn[id]) { card.classList.remove('is-hidden'); visible++; }
+        else { card.classList.add('is-hidden'); }
+    });
+    // Jika benar-benar tidak ada chart yang bisa ditampilkan, sembunyikan
+    // seluruh panel "Visualization Preview" agar tidak ada panel kosong.
+    const grid = document.getElementById('dash-viz-thumbnails');
+    if (grid) {
+        const panel = grid.closest('.panel');
+        const label = panel ? panel.previousElementSibling : null;
+        if (visible === 0) {
+            if (panel) panel.style.display = 'none';
+            if (label && label.classList.contains('exec-section-label')) label.style.display = 'none';
+        } else {
+            if (panel) panel.style.display = '';
+            if (label && label.classList.contains('exec-section-label')) label.style.display = '';
+        }
+    }
+}
+
+function _drawThumb(id, fig) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const layout = Object.assign({}, fig.layout, {height:176, autosize:true});
+    Plotly.newPlot(el, fig.data, layout, {displayModeBar:false, responsive:true, staticPlot:true});
+    window._dashThumbData = window._dashThumbData || {};
+    window._dashThumbData[id] = fig;
+    window._dashThumbDrawn = window._dashThumbDrawn || {};
+    window._dashThumbDrawn[id] = true;        // REVISI 46 — tandai berhasil digambar
+    const card = el.closest('.dash-thumb-card');
+    if (card) card.classList.remove('is-hidden');
+}
+
+function expandDashChart(id, title, icon) {
+    const modal = document.getElementById('chartExpandModal');
+    if (!modal) return;
+    document.getElementById('chartExpandTitleText').textContent = title;
+    const iconEl = document.getElementById('chartExpandIcon');
+    if (iconEl) iconEl.className = 'fa-solid ' + icon;
+    modal.classList.add('show');
+
+    const container = document.getElementById('chartExpandContainer');
+    container.innerHTML = '';
+
+    const stored = (window._dashThumbData || {})[id];
+    if (stored && stored.data) {
+        const layout = Object.assign({}, stored.layout, {
+            height: undefined, autosize: true,
+            margin:{l:54,r:30,t:44,b:54},
+            paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+            font:{size:13, color:'var(--text)'},
+            showlegend:true,
+        });
+        Plotly.newPlot(container, stored.data, layout, {displayModeBar:true, responsive:true});
+    } else {
+        container.innerHTML = '<div class="empty-state" style="height:100%;"><i class="fa-solid fa-chart-area"></i><p>Chart belum ter-load. Pastikan dataset sudah diupload.</p></div>';
+    }
+}
+
+function closeChartModal(e) {
+    if (e && e.target !== document.getElementById('chartExpandModal')) return;
+    const modal = document.getElementById('chartExpandModal');
+    if (modal) modal.classList.remove('show');
+    const container = document.getElementById('chartExpandContainer');
+    if (container) container.innerHTML = '';
+}
+
+document.addEventListener('keydown', function(e){
+    if (e.key==='Escape') {
+        const cm = document.getElementById('chartExpandModal');
+        if (cm && cm.classList.contains('show')) {
+            cm.classList.remove('show');
+            document.getElementById('chartExpandContainer').innerHTML = '';
+        }
+    }
+});
+</script>
+<script>
+/* =============================================================
+   PLOTLY UNIFORM RESIZE — paksa semua chart mengisi container
+   ============================================================= */
+function relayoutAllCharts() {
+    // Kumpulkan semua element yang punya class chart-uniform atau chart-tall
+    document.querySelectorAll('.chart-uniform, .chart-tall').forEach(function(el) {
+        if (el && el.data) {
+            var h = el.classList.contains('chart-tall') ? 440 : 360;
+            try {
+                Plotly.relayout(el, { height: h, autosize: true });
+            } catch(e) {}
+        }
+    });
+}
+
+// Trigger resize setiap kali halaman/tab berganti
+var _origShowPage = window.showPage;
+if (typeof _origShowPage === 'function') {
+    window.showPage = function(pageId, el) {
+        _origShowPage(pageId, el);
+        setTimeout(relayoutAllCharts, 250);
+        setTimeout(relayoutAllCharts, 800);
+    };
+}
+
+// Trigger setelah initial load
+window.addEventListener('load', function() {
+    setTimeout(relayoutAllCharts, 1000);
+    setTimeout(relayoutAllCharts, 2500);
+});
+</script>
+<!-- REVISI 1 — Back To Top floating button -->
+<button id="backToTop" title="Back to top" aria-label="Back to top"><i class="fa-solid fa-arrow-up"></i></button>
+
+<!-- REVISI TAMBAHAN TERAKHIR — MULTI LANGUAGE (Indonesia / English)
+     The translation engine + dictionary now live in static/js/darkmode.js so
+     that EVERY page of the app (landing, login, register, upload, settings,
+     dashboard) shares one language system. The language buttons below call the
+     global window.setLanguage(); no page refresh is needed. -->
+<script>
+(function () {
+    // Keep the ID/EN buttons in sync with the global language on first paint.
+    function syncButtons() {
+        var cur = (window.AppLang && window.AppLang.get) ? window.AppLang.get() : 'id';
+        document.querySelectorAll('.lang-btn').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-lang') === cur);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncButtons);
+    else syncButtons();
+})();
+</script>
+
+<!-- ============================================================
+     PERBAIKAN 1, 3, 9 — Upload Modal · Preview Enrich · Feedback
+     ============================================================ -->
+<script>
+/* ---------- PERBAIKAN 1: UPLOAD MODAL (XHR + progress) ---------- */
+(function(){
+    function $(id){ return document.getElementById(id); }
+    function fmtSize(b){
+        if(b<1024) return b+" B";
+        if(b<1048576) return (b/1024).toFixed(1)+" KB";
+        if(b<1073741824) return (b/1048576).toFixed(2)+" MB";
+        return (b/1073741824).toFixed(2)+" GB";
+    }
+    var ICONS={csv:"fa-file-csv",xlsx:"fa-file-excel",xls:"fa-file-excel",txt:"fa-file-lines"};
+
+    window.openUploadModal=function(){
+        var ov=$("uploadModal"); if(!ov) return;
+        ov.classList.add("show"); document.body.style.overflow="hidden";
+        resetModalUpload();
+    };
+    window.closeUploadModal=function(){
+        var ov=$("uploadModal"); if(!ov) return;
+        ov.classList.remove("show"); document.body.style.overflow="";
+    };
+    function resetModalUpload(){
+        var inp=$("modalDataset"); if(inp) inp.value="";
+        var fi=$("modalFileInfo"); if(fi) fi.classList.remove("active");
+        var sb=$("modalSubmitBtn"); if(sb) sb.disabled=true;
+        var pr=$("modalProgress"); if(pr) pr.classList.remove("show");
+        var pf=$("modalProgressFill"); if(pf) pf.style.width="0%";
+    }
+    function reflect(){
+        var inp=$("modalDataset"), fi=$("modalFileInfo"), sb=$("modalSubmitBtn");
+        if(!inp) return;
+        if(inp.files.length){
+            var f=inp.files[0], ext=(f.name.split('.').pop()||'').toLowerCase();
+            fi.classList.add("active");
+            $("modalFileName").innerText=f.name;
+            $("modalFileMeta").innerText=fmtSize(f.size)+" · "+(ext?ext.toUpperCase():"FILE");
+            var ic=fi.querySelector(".um-fi-icon i");
+            if(ic) ic.className="fa-solid "+(ICONS[ext]||"fa-file-lines");
+            sb.disabled=false;
+        } else { fi.classList.remove("active"); sb.disabled=true; }
+    }
+
+    document.addEventListener("DOMContentLoaded", function(){
+        var inp=$("modalDataset"), box=$("modalUploadBox"),
+            clr=$("modalFileClear"), form=$("modalUploadForm");
+        if(!form) return;
+        inp.addEventListener("change", reflect);
+        clr.addEventListener("click", function(){ inp.value=""; reflect(); });
+        ["dragenter","dragover"].forEach(function(ev){
+            box.addEventListener(ev,function(e){e.preventDefault();box.classList.add("dragover");});
+        });
+        ["dragleave","drop"].forEach(function(ev){
+            box.addEventListener(ev,function(e){e.preventDefault();box.classList.remove("dragover");});
+        });
+        box.addEventListener("drop",function(e){
+            if(e.dataTransfer.files.length){ inp.files=e.dataTransfer.files; reflect(); }
+        });
+
+        form.addEventListener("submit", function(e){
+            if(!inp.files.length) return;
+            e.preventDefault();
+            var sb=$("modalSubmitBtn"), pr=$("modalProgress"),
+                fill=$("modalProgressFill"), pct=$("modalProgressPct"), title=$("modalProgressTitle");
+            sb.disabled=true; pr.classList.add("show");
+            var data=new FormData(form), xhr=new XMLHttpRequest();
+            var shown=0,target=0,processing=false,done=false;
+            function tick(){
+                if(done) return;
+                if(processing && target<96) target+=(96-target)*0.04;
+                shown+=(target-shown)*0.18; if(shown>99.5) shown=99.5;
+                fill.style.width=shown.toFixed(1)+"%";
+                if(!processing) pct.innerText=Math.round(shown)+"%";
+                requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+            xhr.open("POST", form.action, true);
+            xhr.setRequestHeader("X-Requested-With","XMLHttpRequest");
+            xhr.upload.onprogress=function(ev){ if(ev.lengthComputable) target=(ev.loaded/ev.total)*90; };
+            xhr.upload.onload=function(){ processing=true; target=90; title.innerText="Menganalisis dataset…"; pct.innerText="Memproses…"; };
+            xhr.onload=function(){
+                var dest="/dashboard?uploaded=1";
+                try{
+                    var res=JSON.parse(xhr.responseText);
+                    if(res&&res.ok===false){ done=true; pr.classList.remove("show"); sb.disabled=false;
+                        if(typeof toast==="function") toast(res.message||"Upload gagal. Coba lagi.",false); return; }
+                    if(res&&res.redirect) dest=res.redirect;
+                }catch(err){ dest=xhr.responseURL||dest; }
+                done=true; fill.style.width="100%"; pct.innerText="100%"; title.innerText="Berhasil!";
+                setTimeout(function(){ window.location.href=dest; }, 280);
+            };
+            xhr.onerror=function(){ done=true; pr.classList.remove("show"); sb.disabled=false;
+                if(typeof toast==="function") toast("Upload gagal. Coba lagi.",false); };
+            xhr.send(data);
+        });
+
+        document.addEventListener("keydown", function(e){
+            if(e.key==="Escape"){ var m=$("uploadModal"); if(m&&m.classList.contains("show")) closeUploadModal(); }
+        });
+    });
+})();
+
+/* ---------- PERBAIKAN 3: PREVIEW ENRICH (missing summary + DataTable) ---------- */
+(function(){
+    function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(m){
+        return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); }
+
+    async function buildMissingSummary(){
+        var wrap=document.getElementById("preview-missing-summary");
+        if(!wrap) return;
+        try{
+            var r=await fetch("/api/clean/missing_detail"); var d=await r.json();
+            if(!d.columns||!d.columns.length){
+                wrap.innerHTML='<div class="empty-state" style="padding:24px;"><i class="fa-solid fa-circle-check" style="color:var(--success);"></i><p>Tidak ada missing value. Dataset Anda lengkap.</p></div>';
+                return;
+            }
+            var rows=d.columns.map(function(c){
+                return "<tr><td><b>"+esc(c.column)+"</b></td><td>"+(c.dtype==="numeric"?"Numerik":"Kategorikal")+
+                    '</td><td><span class="badge badge-red">'+c.missing+'</span></td><td>'+c.pct+"%</td></tr>";
+            }).join("");
+            wrap.innerHTML='<table class="cd-table" style="width:100%;"><thead><tr>'+
+                "<th>Kolom</th><th>Tipe</th><th>Missing</th><th>Persentase</th></tr></thead><tbody>"+rows+"</tbody></table>";
+        }catch(e){
+            wrap.innerHTML='<div class="empty-state" style="padding:24px;"><p>Gagal memuat ringkasan.</p></div>';
+        }
+    }
+
+    async function buildPreviewTable(){
+        var wrap=document.getElementById("preview-full-wrap");
+        if(!wrap || typeof $ === "undefined") return;
+        if(window._previewDT){ try{ window._previewDT.destroy(); }catch(e){} window._previewDT=null; }
+        wrap.innerHTML='<div class="empty-state" style="padding:24px;"><i class="fa-solid fa-spinner fa-spin"></i><p>Menyiapkan tabel…</p></div>';
+        var d;
+        try{ var r=await fetch("/api/full_dataset"); d=await r.json(); }
+        catch(e){ wrap.innerHTML='<div class="empty-state" style="padding:24px;"><p>Gagal memuat data.</p></div>'; return; }
+        if(!d.columns||!d.columns.length){
+            wrap.innerHTML='<div class="empty-state" style="padding:24px;"><i class="fa-solid fa-table"></i><p>Belum ada dataset.</p></div>'; return;
+        }
+        var thead="<thead><tr>"+d.columns.map(function(c){return "<th>"+esc(c)+"</th>";}).join("")+"</tr></thead>";
+        wrap.innerHTML='<table id="preview-full-table" class="display" style="width:100%">'+thead+"<tbody></tbody></table>";
+        var fname=(d.filename||"dataset").replace(/\.[^.]+$/,"");
+        var btns=[
+            {extend:'copyHtml5',text:'<i class="fa-solid fa-copy"></i> Salin'},
+            {extend:'csvHtml5',text:'<i class="fa-solid fa-file-csv"></i> CSV',filename:fname},
+            {extend:'excelHtml5',text:'<i class="fa-solid fa-file-excel"></i> Excel',filename:fname}
+        ];
+        // PDF hanya jika pdfmake termuat
+        if(typeof window.pdfMake!=="undefined"){
+            btns.push({extend:'pdfHtml5',text:'<i class="fa-solid fa-file-pdf"></i> PDF',filename:fname,orientation:'landscape',pageSize:'A4'});
+        }
+        btns.push({extend:'print',text:'<i class="fa-solid fa-print"></i> Print'});
+        window._previewDT=$('#preview-full-table').DataTable({
+            data:d.rows, scrollX:true, pageLength:10,
+            lengthMenu:[[10,25,50,100],[10,25,50,100]], deferRender:true, dom:'Bfrtip',
+            buttons:btns,
+            language:{ search:"Cari:", lengthMenu:"Tampilkan _MENU_ baris", info:"Menampilkan _START_–_END_ dari _TOTAL_ baris",
+                       paginate:{first:"Awal",last:"Akhir",next:"›",previous:"‹"}, zeroRecords:"Tidak ada data cocok" }
+        });
+        setTimeout(function(){ try{ window._previewDT.columns.adjust(); }catch(e){} }, 80);
+    }
+
+    window.initPreviewEnrich=function(){
+        if(!window.HAS_DATA) return;
+        buildMissingSummary();
+        buildPreviewTable();
+    };
+
+    document.addEventListener("DOMContentLoaded", function(){
+        if(window.HAS_DATA) setTimeout(window.initPreviewEnrich, 500);
+        // rebuild ketika user membuka panel Preview (data mungkin berubah)
+        document.querySelectorAll('[data-page="preview-page"]').forEach(function(el){
+            el.addEventListener("click", function(){ setTimeout(window.initPreviewEnrich, 200); });
+        });
+    });
+})();
+
+/* ---------- PERBAIKAN 9: FEEDBACK via EmailJS ---------- */
+(function(){
+    // Inisialisasi EmailJS — Ganti PUBLIC_KEY dengan Public Key dari akun EmailJS tim
+    try{
+        if(window.emailjs && typeof emailjs.init==="function"){
+            emailjs.init("qRueQXBwTwV9bOv42"); // Ganti PUBLIC_KEY
+        }
+    }catch(e){}
+})();
+window.sendFeedback=function(ev){
+    ev.preventDefault();
+    var btn=document.getElementById("fb-submit");
+    var btnText=document.getElementById("fb-btn-text");
+    var status=document.getElementById("fb-status");
+    var name=document.getElementById("fb-name").value.trim();
+    var email=document.getElementById("fb-email").value.trim();
+    var message=document.getElementById("fb-message").value.trim();
+    if(!name||!email||!message){ return false; }
+    function showStatus(type,msg){
+        status.style.display="block";
+        status.className="feedback-status "+type;
+        status.innerHTML='<i class="fa-solid '+(type==="success"?"fa-circle-check":"fa-circle-exclamation")+'"></i> '+msg;
+    }
+    if(!window.emailjs){
+        showStatus("error","Layanan email belum termuat. Periksa koneksi internet Anda.");
+        return false;
+    }
+    btn.disabled=true; btnText.textContent="Mengirim…";
+    status.style.display="none";
+    // Ganti SERVICE_ID dan TEMPLATE_ID dengan nilai dari akun EmailJS tim
+    emailjs.send("service_uqle1ir","template_furoo42",{
+        from_name:name, from_email:email, message:message
+    }).then(function(){
+        showStatus("success","Terima kasih! Pesan Anda berhasil dikirim ke tim kami.");
+        document.getElementById("feedbackForm").reset();
+        btn.disabled=false; btnText.textContent="Kirim";
+    }).catch(function(err){
+        showStatus("error","Maaf, pesan gagal dikirim. Silakan coba lagi nanti.");
+        btn.disabled=false; btnText.textContent="Kirim";
+        console.error("EmailJS error:", err);
+    });
+    return false;
+};
+</script>
+
+<!-- REVISI 27 — Copy email tim ke clipboard -->
+<script>
+window.copyTeamEmail = function(){
+    var email = (document.getElementById("teamEmail") || {}).innerText || "kelompok7statistikauts@gmail.com";
+    var btn = document.getElementById("copyEmailBtn");
+    var label = btn ? btn.querySelector("span") : null;
+    function ok(){
+        if(btn){ btn.classList.add("copied"); }
+        if(label){ var old = label.innerText; label.innerText = "Tersalin!";
+            setTimeout(function(){ label.innerText = old; if(btn) btn.classList.remove("copied"); }, 1600); }
+        if(typeof toast === "function") toast("Email tim disalin ke clipboard.", true);
+    }
+    function fallback(){
+        try{
+            var ta = document.createElement("textarea");
+            ta.value = email; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select();
+            document.execCommand("copy"); document.body.removeChild(ta); ok();
+        }catch(e){ if(typeof toast === "function") toast("Gagal menyalin email.", false); }
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(email).then(ok).catch(fallback);
+    } else { fallback(); }
+};
+</script>
+
+<!-- PERBAIKAN 1, 4, 5 — Settings SPA · Quality Score help · Help modal -->
+<script>
+/* ---------- PERBAIKAN 4: Quality Score explanation ---------- */
+window.toggleQualityHelp = function(){
+    var p = document.getElementById("qualityHelpPanel");
+    var b = document.getElementById("qualityHelpBtn");
+    if(!p) return;
+    var open = p.style.display === "none" || !p.style.display;
+    p.style.display = open ? "block" : "none";
+    if(b) b.style.color = open ? "var(--primary)" : "var(--text-secondary)";
+};
+
+/* ---------- PERBAIKAN 5: Help / usage guide modal ---------- */
+window.openHelpModal = function(){
+    var m = document.getElementById("helpModal");
+    if(!m) return;
+    m.classList.add("show");
+    document.body.style.overflow = "hidden";
+};
+window.closeHelpModal = function(){
+    var m = document.getElementById("helpModal");
+    if(!m) return;
+    m.classList.remove("show");
+    document.body.style.overflow = "";
+};
+
+/* ---------- PERBAIKAN 1: Settings inside the SPA dashboard ---------- */
+window.switchSettingsTab = function(id, el){
+    document.querySelectorAll("#settings-page .set-panel").forEach(function(p){ p.classList.remove("active"); });
+    document.querySelectorAll("#settings-page .set-tab").forEach(function(t){ t.classList.remove("active"); });
+    var panel = document.getElementById(id);
+    if(panel) panel.classList.add("active");
+    if(el) el.classList.add("active");
+};
+
+/* ---- Hapus Akun / Delete Account (Revisi 40) ---- */
+function _getDelLang(){ try{ return localStorage.getItem('lang')||'id'; }catch(e){ return 'id'; } }
+var _delLabels = {
+    id:{ required:'Password wajib diisi.', wrong:'Password salah. Akun tidak dihapus.',
+         deleting:'Menghapus...', done:'Akun berhasil dihapus. Mengalihkan...', err:'Terjadi kesalahan. Coba lagi.' },
+    en:{ required:'Password is required.', wrong:'Incorrect password. Account was not deleted.',
+         deleting:'Deleting...', done:'Account deleted. Redirecting...', err:'An error occurred. Please try again.' }
+};
+function _dl(k){ var l=_getDelLang(); return (_delLabels[l]||_delLabels.id)[k]; }
+
+window.openDashDeleteModal = function(){
+    var m = document.getElementById('dashDeleteModal');
+    if(!m) return;
+    m.style.display = 'flex';
+    document.getElementById('dashDeletePwInput').value = '';
+    document.getElementById('dashDeleteErrMsg').style.display = 'none';
+    var btn = document.getElementById('dashDeleteConfirmBtn');
+    btn.disabled = false;
+    btn.style.background = '#ef4444';
+    btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> <span data-i18n="settings.modalConfirmBtn">' + (_getDelLang()==='en'?'Delete Account':'Hapus Akun') + '</span>';
+    setTimeout(function(){ document.getElementById('dashDeletePwInput').focus(); }, 80);
+};
+
+window.closeDashDeleteModal = function(){
+    var m = document.getElementById('dashDeleteModal');
+    if(m) m.style.display = 'none';
+};
+
+window.toggleDashDeletePw = function(){
+    var inp = document.getElementById('dashDeletePwInput');
+    var icon = document.querySelector('#dashDeletePwEye i');
+    if(inp.type==='password'){ inp.type='text'; icon.className='fa-solid fa-eye-slash'; }
+    else { inp.type='password'; icon.className='fa-solid fa-eye'; }
+};
+
+window.confirmDashDelete = function(){
+    var pw = document.getElementById('dashDeletePwInput').value.trim();
+    var errEl = document.getElementById('dashDeleteErrMsg');
+    if(!pw){ errEl.textContent=_dl('required'); errEl.style.display='block'; return; }
+
+    var btn = document.getElementById('dashDeleteConfirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>' + _dl('deleting') + '</span>';
+
+    var fd = new FormData();
+    fd.append('confirm_password', pw);
+    fetch('/account/delete', { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+        if(data.ok){
+            btn.style.background = '#22c55e';
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>' + _dl('done') + '</span>';
+            setTimeout(function(){ window.location.href='/'; }, 1500);
+        } else {
+            btn.disabled = false;
+            btn.style.background = '#ef4444';
+            btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> <span>' + (_getDelLang()==='en'?'Delete Account':'Hapus Akun') + '</span>';
+            var msg = data.message;
+            if(msg==='WRONG_PASSWORD') errEl.textContent = _dl('wrong');
+            else if(msg==='PASSWORD_REQUIRED') errEl.textContent = _dl('required');
+            else errEl.textContent = _dl('err');
+            errEl.style.display = 'block';
+        }
+    })
+    .catch(function(){
+        btn.disabled = false;
+        btn.style.background = '#ef4444';
+        btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> <span>' + (_getDelLang()==='en'?'Delete Account':'Hapus Akun') + '</span>';
+        errEl.textContent = _dl('err');
+        errEl.style.display = 'block';
+    });
+};
+
+/* Close dash delete modal on Escape */
+document.addEventListener('keydown', function(e){
+    if(e.key==='Escape'){
+        var m = document.getElementById('dashDeleteModal');
+        if(m && m.style.display==='flex') closeDashDeleteModal();
+    }
+});
+
+(function(){
+    function showSettingsFlash(type, msg){
+        var wrap = document.getElementById("settings-flash");
+        if(!wrap) return;
+        wrap.innerHTML = '<div class="set-flash ' + (type==="success"?"success":"error") + '">' + msg + '</div>';
+        try{ wrap.scrollIntoView({behavior:"smooth", block:"nearest"}); }catch(e){}
+        if(type==="success"){
+            setTimeout(function(){ if(wrap) wrap.innerHTML=""; }, 4000);
+        }
+    }
+
+    // AJAX submit so saving Settings never leaves the dashboard SPA.
+    document.addEventListener("submit", function(e){
+        var form = e.target;
+        if(!form || !form.matches('form[data-settings-form="1"]')) return;
+        e.preventDefault();
+        var btn = form.querySelector('button[type="submit"]');
+        var oldHtml = btn ? btn.innerHTML : "";
+        if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", form.action, true);
+        xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+        xhr.onload = function(){
+            if(btn){ btn.disabled = false; btn.innerHTML = oldHtml; }
+            var res = {};
+            try{ res = JSON.parse(xhr.responseText); }catch(err){ res = {ok:false, message:"Unexpected response."}; }
+            showSettingsFlash(res.ok ? "success" : "error", res.message || (res.ok ? "Saved." : "Failed."));
+            if(typeof toast === "function") toast(res.message || (res.ok?"Saved.":"Failed."), !!res.ok);
+            // Profile changes (name/avatar) → refresh so the topbar updates.
+            if(res.ok && form.action.indexOf("/profile/update") !== -1){
+                setTimeout(function(){ window.location.href = "/dashboard?settings=1"; }, 800);
+            }
+            if(res.ok){ form.querySelectorAll('input[type="password"]').forEach(function(i){ i.value=""; }); }
+        };
+        xhr.onerror = function(){
+            if(btn){ btn.disabled = false; btn.innerHTML = oldHtml; }
+            showSettingsFlash("error", "Network error. Please try again.");
+        };
+        xhr.send(new FormData(form));
+    });
+
+    document.addEventListener("DOMContentLoaded", function(){
+        // Auto-open the Settings panel when redirected back with ?settings=1.
+        var params;
+        try{ params = new URLSearchParams(window.location.search); }catch(e){ params = null; }
+        if(params && params.has("settings")){
+            if(typeof showPage === "function") showPage("settings-page");
+            try{
+                params.delete("settings");
+                var clean = window.location.pathname + (params.toString() ? "?"+params.toString() : "");
+                window.history.replaceState({}, "", clean);
+            }catch(e){}
+        }
+
+        // Settings → Preferences: language select mirrors the topbar switcher.
+        var langSel = document.getElementById("setLangSelect");
+        if(langSel){
+            try{ langSel.value = (localStorage.getItem("lang")==="en") ? "en" : "id"; }catch(e){}
+            langSel.addEventListener("change", function(){
+                if(window.AppLang){ window.AppLang.set(langSel.value); }
+                else if(window.setLanguage){ window.setLanguage(langSel.value); }
+                else { try{ localStorage.setItem("lang", langSel.value); }catch(e){} }
+            });
+        }
+        // Settings → Appearance: theme select mirrors the global theme engine.
+        var themeSel = document.getElementById("setThemeSelect");
+        if(themeSel){
+            try{ themeSel.value = (localStorage.getItem("theme")==="light") ? "light" : "dark"; }catch(e){}
+            themeSel.addEventListener("change", function(){
+                if(window.AppTheme){ window.AppTheme.set(themeSel.value); }
+                else { document.body.classList.toggle("light-mode", themeSel.value==="light");
+                       try{ localStorage.setItem("theme", themeSel.value); }catch(e){} }
+            });
+        }
+    });
+
+    // Esc closes the help modal too.
+    document.addEventListener("keydown", function(e){
+        if(e.key==="Escape"){
+            var m = document.getElementById("helpModal");
+            if(m && m.classList.contains("show")) closeHelpModal();
+        }
+    });
+})();
+</script>
+
+</body>
+</html>

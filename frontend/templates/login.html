@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Auto EDA Insight</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/darkmode.css') }}">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        /* REVISI 40 — extra styles for enhanced auth */
+        .auth-lang-switcher{position:fixed;top:18px;right:22px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:30px;padding:6px 12px;z-index:9999;}
+        .auth-lang-switcher .lang-globe{color:#94a3b8;font-size:14px;}
+        .auth-lang-switcher .lang-btn{background:none;border:none;color:#94a3b8;font-size:13px;font-weight:600;cursor:pointer;padding:2px 6px;border-radius:20px;transition:.2s;}
+        .auth-lang-switcher .lang-btn.active{background:rgba(99,102,241,.3);color:#c7d2fe;}
+        .alert{padding:12px 14px;border-radius:10px;margin-bottom:18px;font-size:13px;display:flex;align-items:center;gap:9px;}
+        .alert-error{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5;}
+        .alert-success{background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.4);color:#86efac;}
+        /* show/hide password toggle */
+        .input-box{position:relative;}
+        .pw-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748b;cursor:pointer;font-size:15px;padding:4px;transition:.2s;}
+        .pw-toggle:hover{color:#94a3b8;}
+        .input-box input[type=password],.input-box input[type=text]{padding-right:42px;}
+        /* remember + forgot row */
+        .remember-forgot-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;font-size:13px;color:#cbd5e1;}
+        .remember-forgot-row label{display:flex;align-items:center;gap:8px;cursor:pointer;}
+        .remember-forgot-row input{accent-color:#6366f1;width:15px;height:15px;}
+        .forgot-link{color:#93c5fd;text-decoration:none;font-weight:500;transition:.2s;}
+        .forgot-link:hover{color:#bfdbfe;}
+    </style>
+</head>
+<body class="auth-page">
+<script>try{if(localStorage.getItem('theme')==='light')document.body.classList.add('light-mode');}catch(e){}</script>
+
+<!-- PERBAIKAN 10 — Language Switcher pada halaman Login -->
+<div class="auth-lang-switcher" id="authLangSwitch">
+    <span class="lang-globe"><i class="fa-solid fa-globe"></i></span>
+    <button class="lang-btn" data-lang="id" onclick="authSetLang('id')">ID</button>
+    <button class="lang-btn" data-lang="en" onclick="authSetLang('en')">EN</button>
+</div>
+
+<div class="login-container">
+    <div class="login-header">
+        <div class="auth-badge"><i class="fa-solid fa-chart-line"></i></div>
+        <h1>Auto EDA Insight</h1>
+        <p data-i18n-auth="loginWelcome">Selamat Datang Kembali</p>
+    </div>
+
+    {% if error %}<div class="alert alert-error"><i class="fa-solid fa-circle-exclamation"></i> {{ error }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> {{ success }}</div>{% endif %}
+
+    <form action="/login" method="POST">
+        <div class="form-group">
+            <label data-i18n-auth="labelEmail">Email</label>
+            <div class="input-box">
+                <i class="fa-solid fa-envelope"></i>
+                <input type="email" name="email" data-i18n-ph-auth="phEmail" placeholder="Masukkan Email" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label data-i18n-auth="labelPassword">Password</label>
+            <div class="input-box">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" id="loginPassword" name="password" data-i18n-ph-auth="phPassword" placeholder="Masukkan Password" required>
+                <!-- PERBAIKAN 15 — Show/Hide Password -->
+                <button type="button" class="pw-toggle" onclick="togglePw('loginPassword', this)" title="Tampilkan/Sembunyikan">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
+        </div>
+        <!-- PERBAIKAN 14 — Forgot Password link -->
+        <div class="remember-forgot-row">
+            <label><input type="checkbox"> <span data-i18n-auth="rememberMe">Ingat Saya</span></label>
+            <a href="/forgot-password" class="forgot-link" data-i18n-auth="forgotPassword">Lupa Password?</a>
+        </div>
+        <button type="submit" class="login-btn">
+            <i class="fa-solid fa-right-to-bracket"></i> <span data-i18n-auth="loginBtn">Masuk</span>
+        </button>
+    </form>
+
+    <div class="bottom-links">
+        <a href="/register" data-i18n-auth="noAccount">Belum punya akun? Register</a>
+    </div>
+    <div class="back-home">
+        <a href="/" data-i18n-auth="backHome">← Kembali ke Landing Page</a>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/darkmode.js') }}"></script>
+<script>
+/* ============================================================
+   PERBAIKAN 10, 15 — Auth multilanguage + Show/Hide Password
+   ============================================================ */
+var AUTH_DICT = {
+    loginWelcome:  {id:'Selamat Datang Kembali', en:'Welcome Back'},
+    labelEmail:    {id:'Email', en:'Email'},
+    labelPassword: {id:'Password', en:'Password'},
+    phEmail:       {id:'Masukkan Email', en:'Enter your email'},
+    phPassword:    {id:'Masukkan Password', en:'Enter your password'},
+    rememberMe:    {id:'Ingat Saya', en:'Remember Me'},
+    forgotPassword:{id:'Lupa Password?', en:'Forgot Password?'},
+    loginBtn:      {id:'Masuk', en:'Sign In'},
+    noAccount:     {id:'Belum punya akun? Register', en:"Don't have an account? Register"},
+    backHome:      {id:'← Kembali ke Landing Page', en:'← Back to Landing Page'}
+};
+
+function authGetLang() {
+    try { return localStorage.getItem('lang') === 'en' ? 'en' : 'id'; } catch(e) { return 'id'; }
+}
+function authApplyLang() {
+    var lang = authGetLang();
+    document.querySelectorAll('[data-i18n-auth]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n-auth');
+        if (AUTH_DICT[key] && AUTH_DICT[key][lang]) el.textContent = AUTH_DICT[key][lang];
+    });
+    document.querySelectorAll('[data-i18n-ph-auth]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n-ph-auth');
+        if (AUTH_DICT[key] && AUTH_DICT[key][lang]) el.placeholder = AUTH_DICT[key][lang];
+    });
+    document.querySelectorAll('#authLangSwitch .lang-btn').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+    });
+    try { document.documentElement.setAttribute('lang', lang); } catch(e) {}
+}
+function authSetLang(lang) {
+    try { localStorage.setItem('lang', lang); } catch(e) {}
+    authApplyLang();
+    if (window.AppLang && typeof window.AppLang.set === 'function') {
+        try { window.AppLang.set(lang); } catch(e) {}
+    }
+}
+/* PERBAIKAN 15 — toggle password visibility */
+function togglePw(inputId, btn) {
+    var inp = document.getElementById(inputId);
+    if (!inp) return;
+    var isText = inp.type === 'text';
+    inp.type = isText ? 'password' : 'text';
+    var icon = btn.querySelector('i');
+    if (icon) icon.className = isText ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+}
+window.togglePw = togglePw;
+document.addEventListener('DOMContentLoaded', function() {
+    authApplyLang();
+    /* Tampilkan pesan sukses jika redirect dari register via fetch */
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('registered') === '1') {
+        var lang = authGetLang ? authGetLang() : 'id';
+        var msg  = lang === 'en' ? 'Registration successful! Please log in.' : 'Registrasi berhasil! Silakan login.';
+        var div  = document.createElement('div');
+        div.className = 'alert alert-success';
+        div.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + msg;
+        var form = document.querySelector('form');
+        if (form) form.parentNode.insertBefore(div, form);
+    }
+});
+</script>
+</body>
+</html>
